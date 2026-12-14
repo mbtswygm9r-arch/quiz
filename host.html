@@ -17,10 +17,12 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .antwort:last-child{border-bottom:0}
 .richtig{color:#15803d}.falsch{color:#b42318}
 .richtigeAntwort{margin-top:12px;padding:12px;border-radius:8px;background:#f0fdf4;color:#15803d;font-weight:bold}
+iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:8px;margin:12px 0}
+audio{width:100%;margin:12px 0}
 </style>
 </head>
 <body>
-<h1>Quiz-Host v13</h1>
+<h1>Quiz-Host v14</h1>
 <button id="createLobby">Lobby erstellen</button>
 <p id="status" class="status"></p>
 
@@ -34,6 +36,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <section id="quiz" class="box hidden">
 <h2>Frage <span id="questionNumber"></span>/3</h2>
 <p id="questionText"></p>
+<div id="media"></div>
 <p class="countdown">Zeit: <span id="countdown">40</span> s</p>
 <ul id="playerStatus"></ul>
 <div id="reveal" class="hidden">
@@ -62,6 +65,23 @@ function show(id,on=true){$(id).classList.toggle("hidden",!on)}
 async function login(){const{data:{session}}=await supabase.auth.getSession();if(!session)await supabase.auth.signInAnonymously()}
 function code(){const c="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let s="";for(let i=0;i<5;i++)s+=c[Math.floor(Math.random()*c.length)];return s}
 function sendControl(action,payload={}){controlChannel?.send({type:"broadcast",event:"control",payload:{action,...payload}})}
+
+function youtubeId(url){
+try{const u=new URL(url);if(u.hostname.includes("youtu.be"))return u.pathname.slice(1);if(u.searchParams.get("v"))return u.searchParams.get("v");if(u.pathname.startsWith("/embed/"))return u.pathname.split("/")[2]}catch(e){}
+return "";
+}
+
+function stopMedia(){const m=$("media");m.innerHTML=""}
+
+function renderMedia(q){
+const m=$("media");m.innerHTML="";
+if(q.media_type==="apple"&&q.media_url){
+const a=document.createElement("audio");a.controls=true;a.src=q.media_url;a.autoplay=true;m.appendChild(a);
+}else if(q.media_type==="youtube"&&q.media_url){
+const id=youtubeId(q.media_url);
+if(id){const f=document.createElement("iframe");f.src=`https://www.youtube.com/embed/${id}?autoplay=1`;f.allow="autoplay; encrypted-media";m.appendChild(f)}
+}
+}
 
 async function createLobby(){
 try{
@@ -97,6 +117,7 @@ const{data:q}=await supabase.from("questions").select("*").eq("id",r.question_id
 const{data:all}=await supabase.from("rounds").select("id").eq("lobby_id",lobby.id);
 $("questionNumber").textContent=all.length;
 $("questionText").textContent=q.display_text;
+if(q.quiz_type==="music")renderMedia(q);else stopMedia();
 $("reveal").classList.add("hidden");
 $("nextButton").disabled=false;
 $("revealButton").disabled=false;
@@ -152,7 +173,7 @@ revealing=false;
 
 async function nextQuestion(){
 if(!lobby)return;
-clearInterval(questionTimer);clearTimeout(nextTimer);
+clearInterval(questionTimer);clearTimeout(nextTimer);stopMedia();
 const{data,error}=await supabase.rpc("next_question",{p_lobby_id:lobby.id});
 if(error)return setStatus("Fehler: "+error.message,"error");
 if(!data)return showEnd();
@@ -160,7 +181,7 @@ round=data;loadQuestion();
 }
 
 async function showEnd(){
-clearInterval(questionTimer);clearTimeout(nextTimer);show("quiz",false);show("end");
+clearInterval(questionTimer);clearTimeout(nextTimer);stopMedia();show("quiz",false);show("end");
 const{data:players}=await supabase.from("players").select("*").eq("lobby_id",lobby.id).order("score",{ascending:false});
 $("winner").textContent=players.length?`Sieger: ${players[0].display_name} mit ${players[0].score} Punkten`:"Kein Sieger.";
 $("finalScores").innerHTML=players.map((p,i)=>`<li>${i+1}. ${p.display_name} – ${p.score} Pkt</li>`).join("");
