@@ -2,42 +2,46 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Quiz – Session</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0b10">
+<title>Deutschrap-Quiz</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<style>
-body{max-width:480px;margin:40px auto;padding:0 20px;font-family:Arial,sans-serif;text-align:center;color:#172033}
-.box{margin-top:20px;padding:24px;border:1px solid #d9dee8;border-radius:12px}
-.hidden{display:none}
-button{width:100%;padding:14px;margin-top:10px;border:0;border-radius:8px;background:#2563eb;color:#fff;font:inherit;font-weight:bold;cursor:pointer}
-button:disabled{opacity:.5}
-.countdown{font-size:1.5rem;font-weight:bold;color:#b42318}
-.richtig{color:#15803d}.falsch{color:#b42318}
-.loesung{margin-top:12px;padding:12px;border-radius:8px;background:#f0fdf4;color:#15803d;font-weight:bold}
-</style>
+<link rel="stylesheet" href="assets/style.css">
 </head>
-<body>
-<h1>Quiz</h1>
-<div id="loading" class="box">Lade Quiz …</div>
-<div id="question" class="box hidden">
+<body class="phone">
+<div class="shell">
+<header>
+<div class="brand"><span class="mark">?!</span><span>Deutschrap<span class="accent">-Quiz</span></span></div>
+</header>
+<main>
+<div id="loading" class="card state">Lade Quiz …</div>
+<div id="question" class="hidden">
+<div class="q-meta">
+<span class="pill">Deine Antwort</span>
+<p class="countdown"><span id="countdown">40</span> s</p>
+</div>
+<div id="timebar" class="timebar"><i></i></div>
 <p id="questionText"></p>
-<p class="countdown">Zeit: <span id="countdown">40</span> s</p>
 <div id="options"></div>
 <p id="answerError" class="falsch"></p>
-<button id="pauseButton">Pause</button>
+<div class="pausebar"><button id="pauseButton" class="ghost">Pause</button></div>
 </div>
-<div id="waiting" class="box hidden">
-<p>✓ Antwort gespeichert!</p>
-<p>Warte auf Auflösung …</p>
-<button id="pauseButtonWaiting">Pause</button>
+<div id="waiting" class="card state hidden">
+<div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+<div class="big">Antwort ist drin</div>
+<p class="lead">Warte auf die Auflösung am TV …</p>
+<div class="pausebar"><button id="pauseButtonWaiting" class="ghost">Pause</button></div>
 </div>
-<div id="result" class="box hidden">
+<div id="result" class="card state hidden">
 <p id="resultText"></p>
 <div id="solution" class="loesung"></div>
 </div>
-<div id="finished" class="box hidden">
+<div id="finished" class="card state hidden">
+<div class="icon">🏆</div>
 <h2>Quiz beendet</h2>
-<p>Der Host zeigt jetzt den Sieger.</p>
+<p class="lead">Schau auf den TV, da steht der Sieger.</p>
+</div>
+</main>
 </div>
 
 <script type="module">
@@ -46,6 +50,11 @@ const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publi
 const $=id=>document.getElementById(id);
 let lobbyId=null,round=null,answered=false,paused=false,controlChannel=null;
 
+function setCountdown(sec){
+$("countdown").textContent=sec;
+$("timebar").style.setProperty("--p",Math.max(0,Math.min(1,sec/(round?.time_limit_s??40))));
+$("countdown").parentElement.classList.toggle("urgent",sec<=10);$("timebar").classList.toggle("urgent",sec<=10);
+}
 function show(id,on=true){$(id).classList.toggle("hidden",!on)}
 function hideAll(){["loading","question","waiting","result","finished"].forEach(i=>show(i,false))}
 async function login(){const{data:{session}}=await supabase.auth.getSession();if(!session)await supabase.auth.signInAnonymously()}
@@ -77,10 +86,10 @@ const{data:q}=await supabase.from("questions").select("*").eq("id",r.question_id
 const{data:options}=await supabase.from("question_options").select("*").eq("question_id",r.question_id).order("sort_order");
 $("questionText").textContent=q.display_text;
 $("options").innerHTML="";
-options.forEach(o=>{
-const b=document.createElement("button");b.textContent=o.option_text;
+options.forEach((o,i)=>{
+const b=document.createElement("button");b.textContent=o.option_text;b.dataset.key="ABCDEFGH"[i]??"";
 b.onclick=async()=>{
-$("options").querySelectorAll("button").forEach(x=>x.disabled=true);$("answerError").textContent="";
+$("options").querySelectorAll("button").forEach(x=>{x.disabled=true;x.classList.toggle("chosen",x===b)});$("answerError").textContent="";
 const{error}=await supabase.rpc("submit_answer",{p_round_id:r.id,p_option_id:o.id});
 if(!error||/bereits/.test(error.message)){answered=true;hideAll();show("waiting");return}
 $("answerError").textContent=error.message;
@@ -109,6 +118,7 @@ if(p){const{data}=await supabase.from("player_answers").select("option_id").eq("
 const ok=mine&&correct&&mine.option_id===correct.id;
 $("resultText").textContent=!mine?"Keine Antwort abgegeben.":ok?"✓ Richtig!":"✗ Leider falsch.";
 $("resultText").className=!mine?"":ok?"richtig":"falsch";
+$("result").className="card state "+(!mine?"":ok?"ok":"bad");
 $("solution").textContent="Richtige Antwort: "+(correct?.option_text??"–");
 hideAll();show("result");
 }
@@ -119,7 +129,7 @@ supabase.channel("rounds-"+lobbyId).on("postgres_changes",{event:"*",schema:"pub
 supabase.channel("lobby-"+lobbyId).on("postgres_changes",{event:"UPDATE",schema:"public",table:"lobbies",filter:`id=eq.${lobbyId}`},p=>{if(p.new.status==="finished"){hideAll();show("finished")}}).subscribe();
 controlChannel=supabase.channel("control-"+lobbyId);
 controlChannel.on("broadcast",{event:"control"},({payload})=>{
-if(payload.action==="time")$("countdown").textContent=payload.remaining;
+if(payload.action==="time")setCountdown(payload.remaining);
 if(payload.action==="pause")setPaused(true);
 if(payload.action==="resume")setPaused(false);
 }).subscribe();

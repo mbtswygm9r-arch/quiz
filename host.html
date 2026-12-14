@@ -3,59 +3,77 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Quiz – Host</title>
+<meta name="theme-color" content="#0b0b10">
+<title>Deutschrap-Quiz – TV</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<style>
-body{max-width:760px;margin:40px auto;padding:0 20px;font-family:Arial,sans-serif;color:#172033}
-button{padding:12px 16px;border:0;border-radius:8px;background:#2563eb;color:#fff;font:inherit;font-weight:bold;cursor:pointer}
-button:disabled{opacity:.5;cursor:not-allowed}
-.box{margin-top:20px;padding:16px;border:1px solid #d9dee8;border-radius:12px}
-.hidden{display:none}
-.status{font-weight:bold;min-height:24px}
-.error{color:#b42318}.success{color:#15803d}
-.countdown{font-size:2rem;font-weight:bold;color:#b42318}
-.antwort{padding:8px;border-bottom:1px solid #d9dee8}
-.antwort:last-child{border-bottom:0}
-.richtig{color:#15803d}.falsch{color:#b42318}
-.richtigeAntwort{margin-top:12px;padding:12px;border-radius:8px;background:#f0fdf4;color:#15803d;font-weight:bold}
-iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:8px;margin:12px 0}
-audio{width:100%;margin:12px 0}
-.offen{color:#64748b}
-</style>
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/qrcode.js"></script>
 </head>
-<body>
-<h1>Quiz-Host v15</h1>
-<button id="createLobby">Lobby erstellen</button>
-<p id="status" class="status"></p>
+<body class="tv">
+<div class="shell">
+<header class="topbar">
+<div class="brand"><span class="mark">?!</span><span>Deutschrap<span class="accent">-Quiz</span></span></div>
+<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><span class="version">v15</span></div>
+</header>
 
-<section id="lobby" class="box hidden">
-<h2>Lobby <span id="lobbyCode"></span></h2>
-<p id="joinLink"></p>
-<ul id="players"></ul>
-<button id="startQuiz" disabled>Quiz starten</button>
+<main>
+<section id="start" class="hero">
+<div>
+<h1>Wer kennt<span class="accent">die Szene?</span></h1>
+<p>Fragen auf dem TV, Antworten auf dem Handy.</p>
+<button id="createLobby">Lobby erstellen</button>
+</div>
 </section>
 
-<section id="quiz" class="box hidden">
-<h2>Frage <span id="questionNumber"></span>/<span id="questionTotal"></span></h2>
+<section id="lobby" class="hidden">
+<div class="join-panel">
+<div class="kicker">Scannen &amp; mitspielen</div>
+<div id="qr" aria-label="QR-Code zum Beitreten"></div>
+<div>
+<div class="code-label">Lobby-Code</div>
+<h2 id="lobbyCode"></h2>
+</div>
+<p id="joinLink"></p>
+</div>
+<div class="players-panel card">
+<h2>Spieler <span id="playerCount">0</span></h2>
+<p id="noPlayers" class="empty-hint">Noch niemand da. Handy raus, QR-Code scannen!</p>
+<ul id="players"></ul>
+<button id="startQuiz" disabled>Quiz starten</button>
+</div>
+</section>
+
+<section id="quiz" class="hidden">
+<div class="q-head">
+<h2 class="pill gold">Frage <span id="questionNumber"></span><span class="of">/</span><span id="questionTotal"></span></h2>
+<div id="clock" class="clock"><span id="countdown">40</span><span class="unit">s</span></div>
+</div>
+<div id="timebar" class="timebar"><i></i></div>
+<div class="q-stage">
 <p id="questionText"></p>
 <div id="media"></div>
-<p class="countdown">Zeit: <span id="countdown">40</span> s</p>
-<ul id="playerStatus"></ul>
 <div id="reveal" class="hidden">
-<div id="correctAnswer" class="richtigeAntwort"></div>
+<div id="correctAnswer"></div>
 <div id="answers"></div>
 <p id="nextIn"></p>
 </div>
-<button id="pauseButton">Pause</button>
-<button id="revealButton">Auflösen</button>
-<button id="nextButton">Nächste Frage</button>
+</div>
+<ul id="playerStatus"></ul>
+<div class="controls">
+<button id="pauseButton" class="ghost">Pause</button>
+<button id="revealButton" class="ghost">Auflösen</button>
+<button id="nextButton" class="ghost">Nächste Frage</button>
+</div>
 </section>
 
-<section id="end" class="box hidden">
+<section id="end" class="hidden">
+<div class="trophy">🏆</div>
 <h2>Quiz beendet</h2>
 <p id="winner"></p>
 <ol id="finalScores"></ol>
 </section>
+</main>
+</div>
 
 <script type="module">
 import{createClient}from"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
@@ -70,8 +88,23 @@ function show(id,on=true){$(id).classList.toggle("hidden",!on)}
 async function login(){const{data:{session}}=await supabase.auth.getSession();if(session)return session.user.id;const{data,error}=await supabase.auth.signInAnonymously();if(error)throw error;return data.user.id}
 function code(){const c="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let s="";for(let i=0;i<5;i++)s+=c[Math.floor(Math.random()*c.length)];return s}
 function sendControl(action,payload={}){controlChannel?.send({type:"broadcast",event:"control",payload:{action,...payload}})}
-// Listen immer über textContent füllen (Spielernamen sind Nutzereingaben)
-function fillList(id,items,tag="li"){const el=$(id);el.replaceChildren(...items.map(([text,cls])=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n}))}
+// DOM-Hilfsmittel: Text immer über textContent (Spielernamen sind Nutzereingaben)
+function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n}
+const AV_COLORS=["#ff3d6e","#3d8bff","#ffd23f","#2ee59d","#b07cff","#ff8a3d"];
+function avatar(name){const a=el("span","avatar",(name||"?").trim().charAt(0).toUpperCase()||"?");let h=0;for(const c of name||"")h=(h*31+c.charCodeAt(0))>>>0;a.style.setProperty("--av",AV_COLORS[h%AV_COLORS.length]);return a}
+function setCountdown(sec){
+$("countdown").textContent=sec;
+const total=round?.time_limit_s??40;
+$("timebar").style.setProperty("--p",Math.max(0,Math.min(1,sec/total)));
+const urgent=sec<=10&&!round?.revealed_at;
+$("clock").classList.toggle("urgent",urgent);$("timebar").classList.toggle("urgent",urgent);
+}
+function renderQr(url){
+const box=$("qr");box.replaceChildren();
+if(typeof qrcode!=="function")return box.classList.add("hidden");
+const qr=qrcode(0,"M");qr.addData(url);qr.make();
+box.innerHTML=qr.createSvgTag({cellSize:8,margin:0,scalable:true});
+}
 function learnOffset(serverIso){if(!serverIso)return;clockOffset=Date.parse(serverIso)-Date.now();localStorage.setItem("quiz_host_clock_offset",String(clockOffset))}
 function serverNow(){return Date.now()+clockOffset}
 
@@ -93,9 +126,9 @@ function pauseAudio(on){const a=$("media").querySelector("audio");if(a){if(on)a.
 
 function showLobby(){
 $("lobbyCode").textContent=lobby.code;
-const u=new URL("join.html",location.href);u.search="";u.searchParams.set("lobby",lobby.code);$("joinLink").textContent=u;
+const u=new URL("join.html",location.href);u.search="";u.searchParams.set("lobby",lobby.code);$("joinLink").textContent=u;renderQr(u.toString());
 const h=new URL(location.href);h.searchParams.set("lobby",lobby.code);history.replaceState(null,"",h);
-$("createLobby").classList.add("hidden");
+show("start",false);
 }
 
 async function createLobby(){
@@ -129,12 +162,14 @@ async function loadPlayers(){
 if(!lobby)return;
 const{data:players}=await supabase.from("players").select("*").eq("lobby_id",lobby.id).order("score",{ascending:false}).order("joined_at");
 if(!players)return;
-fillList("players",players.map(p=>[`${p.display_name} – ${p.score} Pkt`]));
+$("players").replaceChildren(...players.map(p=>{const li=el("li");li.append(avatar(p.display_name),el("span",null,p.display_name));return li}));
+$("playerCount").textContent=players.length;show("noPlayers",!players.length);
 $("startQuiz").disabled=!players.length||lobby.status!=="waiting";
-if(!round){fillList("playerStatus",players.map(p=>[`${p.display_name} – ${p.score} Pkt`]));return}
+const chip=(p,state)=>{const li=el("li",state==="✓"?"done":null);li.append(avatar(p.display_name),el("span",null,p.display_name),el("span","pts",`${p.score} Pkt`));if(state)li.append(el("span","state",state));return li};
+if(!round){$("playerStatus").replaceChildren(...players.map(p=>chip(p)));return}
 const{data:answers}=await supabase.from("player_answers").select("player_id").eq("round_id",round.id);
 const answered=new Set(answers?.map(a=>a.player_id));
-fillList("playerStatus",players.map(p=>[`${p.display_name} – ${p.score} Pkt ${answered.has(p.id)?"✓":"⏳"}`]));
+$("playerStatus").replaceChildren(...players.map(p=>chip(p,answered.has(p.id)?"✓":"⏳")));
 $("revealButton").disabled=Boolean(round.revealed_at);
 if(players.length&&answered.size===players.length&&!round.revealed_at&&!revealing)await reveal();
 }
@@ -175,10 +210,10 @@ return Math.max(0,Math.ceil((Date.parse(round.ends_at)-serverNow())/1000));
 }
 
 function startQuestionTimer(){
-clearInterval(questionTimer);
+clearInterval(questionTimer);show("clock");
 const tick=async()=>{
 remaining=calcRemaining();
-$("countdown").textContent=remaining;sendControl("time",{remaining});
+setCountdown(remaining);sendControl("time",{remaining});
 if(paused)return;
 if(remaining<=0){clearInterval(questionTimer);if(round&&!round.revealed_at&&!revealing)await reveal()}
 };
@@ -199,7 +234,7 @@ if(!round.revealed_at){
 const{data,error}=await supabase.rpc("pause_round",{p_round_id:round.id});
 if(error)return setStatus("Fehler: "+error.message,"error");
 round={...round,...data};
-$("countdown").textContent=calcRemaining();sendControl("time",{remaining:calcRemaining()});
+setCountdown(calcRemaining());sendControl("time",{remaining:calcRemaining()});
 }
 }
 
@@ -228,16 +263,18 @@ if(t<=0){clearInterval(nextTimer);nextQuestion()}
 async function renderReveal(){
 const{data:options}=await supabase.from("question_options").select("*").eq("question_id",round.question_id);
 const correct=options?.find(o=>o.is_correct);
-$("correctAnswer").textContent="Richtige Antwort: "+(correct?.option_text??"–");
+$("correctAnswer").replaceChildren(el("small",null,"Richtige Antwort"),document.createTextNode(correct?.option_text??"–"));
 const{data:players}=await supabase.from("players").select("id,display_name").eq("lobby_id",lobby.id).order("joined_at");
 const{data:answers}=await supabase.from("player_answers").select("player_id,question_options(option_text,is_correct)").eq("round_id",round.id);
 const byPlayer=new Map((answers||[]).map(a=>[a.player_id,a]));
-fillList("answers",(players||[]).map(p=>{
+$("answers").replaceChildren(...(players||[]).map(p=>{
 const a=byPlayer.get(p.id);
-if(!a)return[`${p.display_name}: keine Antwort`,"antwort offen"];
-const ok=a.question_options.is_correct;
-return[`${p.display_name}: ${a.question_options.option_text} ${ok?"✓":"✗"}`,"antwort "+(ok?"richtig":"falsch")];
-}),"div");
+const ok=a?.question_options?.is_correct;
+const row=el("div","antwort "+(!a?"offen":ok?"richtig":"falsch"));
+row.append(avatar(p.display_name),el("b",null,p.display_name),el("span","was",a?a.question_options.option_text:"keine Antwort"),el("span","icon",!a?"–":ok?"✓":"✗"));
+return row;
+}));
+$("timebar").style.setProperty("--p",0);$("clock").classList.remove("urgent");$("timebar").classList.remove("urgent");show("clock",false);
 show("reveal");
 }
 
@@ -273,8 +310,8 @@ await loadQuestion();
 async function showEnd(){
 clearInterval(questionTimer);clearInterval(nextTimer);stopMedia();show("lobby",false);show("quiz",false);show("end");
 const{data:players}=await supabase.from("players").select("*").eq("lobby_id",lobby.id).order("score",{ascending:false});
-$("winner").textContent=players?.length?`Sieger: ${players[0].display_name} mit ${players[0].score} Punkten`:"Kein Sieger.";
-fillList("finalScores",(players||[]).map((p,i)=>[`${i+1}. ${p.display_name} – ${p.score} Pkt`]));
+$("winner").textContent=players?.length?`${players[0].display_name} gewinnt!`:"Kein Sieger.";
+$("finalScores").replaceChildren(...(players||[]).map((p,i)=>{const li=el("li");li.append(el("span","rank",i+1),avatar(p.display_name),el("span","name",p.display_name),el("span","pts",`${p.score} Pkt`));return li}));
 }
 
 function subscribe(){
