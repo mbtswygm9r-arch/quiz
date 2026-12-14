@@ -48,11 +48,15 @@
 import{createClient}from"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT");
 const $=id=>document.getElementById(id);
+let timeRound=null,timeMax=0;
 let lobbyId=null,round=null,answered=false,paused=false,controlChannel=null;
 
 function setCountdown(sec){
 $("countdown").textContent=sec;
-$("timebar").style.setProperty("--p",Math.max(0,Math.min(1,sec/(round?.time_limit_s??40))));
+// Gesamtzeit = höchster Wert, den der Host in dieser Runde gesendet hat (mind. 1)
+if(timeRound!==round?.id){timeRound=round?.id;timeMax=0}
+timeMax=Math.max(timeMax,sec,1);
+$("timebar").style.setProperty("--p",Math.max(0,Math.min(1,sec/timeMax)));
 $("countdown").parentElement.classList.toggle("urgent",sec<=10);$("timebar").classList.toggle("urgent",sec<=10);
 }
 function show(id,on=true){$(id).classList.toggle("hidden",!on)}

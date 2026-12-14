@@ -94,7 +94,7 @@ const AV_COLORS=["#ff3d6e","#3d8bff","#ffd23f","#2ee59d","#b07cff","#ff8a3d"];
 function avatar(name){const a=el("span","avatar",(name||"?").trim().charAt(0).toUpperCase()||"?");let h=0;for(const c of name||"")h=(h*31+c.charCodeAt(0))>>>0;a.style.setProperty("--av",AV_COLORS[h%AV_COLORS.length]);return a}
 function setCountdown(sec){
 $("countdown").textContent=sec;
-const total=round?.time_limit_s??40;
+const total=lobby?.time_limit_s??40;
 $("timebar").style.setProperty("--p",Math.max(0,Math.min(1,sec/total)));
 const urgent=sec<=10&&!round?.revealed_at;
 $("clock").classList.toggle("urgent",urgent);$("timebar").classList.toggle("urgent",urgent);
