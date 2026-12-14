@@ -184,10 +184,10 @@ body.tv{font-size:clamp(16px,1.25vw,28px);overflow-x:hidden}
 .tv #finalScores li .rank{font-family:var(--display);font-size:1.3em;width:1.6em;color:var(--muted)}
 .tv #finalScores li .name{flex:1}
 .tv #finalScores li .pts{font-family:var(--display);font-size:1.2em}
-.tv #finalScores li:nth-child(1){border-color:var(--gold);background:rgba(255,210,63,.12)}
-.tv #finalScores li:nth-child(1) .rank{color:var(--gold)}
-.tv #finalScores li:nth-child(2) .rank{color:#d7d7e0}
-.tv #finalScores li:nth-child(3) .rank{color:#e39b5b}
+.tv #finalScores li.platz1{border-color:var(--gold);background:rgba(255,210,63,.12)}
+.tv #finalScores li.platz1 .rank{color:var(--gold)}
+.tv #finalScores li.platz2 .rank{color:#d7d7e0}
+.tv #finalScores li.platz3 .rank{color:#e39b5b}
 
 @media (max-width:900px){
   .tv #lobby,.tv #reveal{grid-template-columns:1fr}
@@ -334,3 +334,11 @@ textarea{resize:vertical;line-height:1.4}
 .admin .vorschau{display:block;max-width:100%;max-height:240px;border-radius:12px;margin:6px 0 14px}
 .admin .vorschau.hidden{display:none}
 .admin #probehoeren{margin-bottom:16px}
+/* Etappe 5: Korrektur per Klick, Platz in der Spielerleiste */
+.tv button.antwort{box-shadow:none;transform:none;padding:.7em 1em;font:inherit;font-size:1.1em;color:inherit;text-align:left;cursor:pointer;width:100%}
+.tv button.antwort:hover{filter:brightness(1.15)}
+.tv button.antwort:active{box-shadow:none;transform:scale(.98)}
+.tv .antwort.korrigiert .was::after{content:" · korrigiert";color:var(--gold);font-weight:700}
+.tv #korrekturHint{grid-column:1/-1;margin:0;color:var(--muted);font-size:.9em}
+.tv #playerStatus li .rank{font-family:var(--display);color:var(--gold);min-width:1.2em;text-align:right}
+.phone .stand{margin:12px 0 0;color:var(--muted);font-weight:700}

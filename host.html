@@ -13,7 +13,7 @@
 <div class="shell">
 <header class="topbar">
 <div class="brand"><span class="mark">?!</span><span>Deutschrap<span class="accent">-Quiz</span></span></div>
-<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><span class="version">v16</span></div>
+<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><span class="version">v17</span></div>
 </header>
 
 <main>
@@ -73,6 +73,7 @@
 <div id="reveal" class="hidden">
 <div id="correctAnswer"></div>
 <div id="answers"></div>
+<p id="korrekturHint" class="hint hidden">Falsch bewertet? Antwort antippen, um sie umzuwerten.</p>
 <p id="nextIn"></p>
 </div>
 </div>
@@ -216,11 +217,13 @@ if(!players)return;
 $("players").replaceChildren(...players.map(p=>{const li=el("li");li.append(avatar(p.display_name),el("span",null,p.display_name));return li}));
 $("playerCount").textContent=players.length;show("noPlayers",!players.length);
 $("startQuiz").disabled=!players.length||lobby.status!=="waiting";
-const chip=(p,state)=>{const li=el("li",state==="✓"?"done":null);li.append(avatar(p.display_name),el("span",null,p.display_name),el("span","pts",`${p.score} Pkt`));if(state)li.append(el("span","state",state));return li};
+// Platz mit Gleichstand: gleiche Punkte = gleicher Platz
+const platz=p=>1+players.filter(o=>o.score>p.score).length;
+const chip=(p,state)=>{const li=el("li",state==="✓"?"done":null);if(round?.revealed_at&&players.some(o=>o.score>0))li.append(el("span","rank",`${platz(p)}.`));li.append(avatar(p.display_name),el("span",null,p.display_name),el("span","pts",`${p.score} Pkt`));if(state)li.append(el("span","state",state));return li};
 if(!round){$("playerStatus").replaceChildren(...players.map(p=>chip(p)));return}
 const{data:answers}=await supabase.from("player_answers").select("player_id,step").eq("round_id",round.id);
 const answered=new Set(answers?.filter(a=>a.step===(round.step||1)).map(a=>a.player_id));
-$("playerStatus").replaceChildren(...players.map(p=>chip(p,answered.has(p.id)?"✓":"⏳")));
+$("playerStatus").replaceChildren(...players.map(p=>chip(p,round.revealed_at?null:answered.has(p.id)?"✓":"⏳")));
 $("revealButton").disabled=Boolean(round.revealed_at);
 if(!players.length||round.revealed_at||revealing||stepping)return;
 if(round.step_count>1){
@@ -323,7 +326,7 @@ setPauseUi(false);startQuestionTimer();
 }
 
 function startNextTimer(){
-clearInterval(nextTimer);let t=5;$("nextIn").textContent=`Nächste Frage in ${t} Sekunden …`;
+clearInterval(nextTimer);let t=8;$("nextIn").textContent=`Nächste Frage in ${t} Sekunden …`;
 nextTimer=setInterval(()=>{
 if(paused)return;
 t--;$("nextIn").textContent=`Nächste Frage in ${t} Sekunden …`;
@@ -342,15 +345,25 @@ const mine=(res?.answers||[]).filter(a=>a.player_id===p.id);
 // gezeigt wird der erste richtige Tipp, sonst der letzte
 const a=mine.find(x=>x.points>0)||mine.find(x=>x.is_correct)||mine[mine.length-1];
 const ok=a?.is_correct;
-const row=el("div","antwort "+(!a?"offen":ok?"richtig":"falsch"));
+const row=el(a?"button":"div","antwort "+(!a?"offen":ok?"richtig":"falsch")+(a?.overridden?" korrigiert":""));
 const was=!a?"keine Antwort":a.text+(steps?` · Stufe ${a.step}`:"");
 row.append(avatar(p.display_name),el("b",null,p.display_name),el("span","was",was),el("span","icon",!a?"–":ok?`+${a.points||0}`:"✗"));
+if(a){row.type="button";row.title=ok?"Als falsch werten":"Als richtig werten";row.onclick=()=>korrigiere(a.answer_id,!ok)}
 return row;
 }));
+show("korrekturHint",(res?.answers||[]).length>0);
 show("replayButton",false);
 if(currentQ?.quiz_type!=="image")stopMedia();
 $("timebar").style.setProperty("--p",0);$("clock").classList.remove("urgent");$("timebar").classList.remove("urgent");show("clock",false);
 show("reveal");
+}
+
+// Host wertet eine Antwort per Klick um; Punkte werden neu berechnet
+async function korrigiere(answerId,richtig){
+clearInterval(nextTimer);$("nextIn").textContent="Korrigiert. Weiter mit „Nächste Frage“.";
+const{error}=await supabase.rpc("host_set_correct",{p_answer_id:answerId,p_correct:richtig});
+if(error)return setStatus("Fehler: "+error.message,"error");
+await renderReveal();loadPlayers();sendControl("rescored");
 }
 
 async function reveal(){
@@ -385,8 +398,9 @@ await loadQuestion();
 async function showEnd(){
 clearInterval(questionTimer);clearInterval(nextTimer);stopMedia();show("lobby",false);show("quiz",false);show("end");
 const{data:players}=await supabase.from("players").select("*").eq("lobby_id",lobby.id).order("score",{ascending:false});
-$("winner").textContent=players?.length?`${players[0].display_name} gewinnt!`:"Kein Sieger.";
-$("finalScores").replaceChildren(...(players||[]).map((p,i)=>{const li=el("li");li.append(el("span","rank",i+1),avatar(p.display_name),el("span","name",p.display_name),el("span","pts",`${p.score} Pkt`));return li}));
+const top=(players||[]).filter(p=>p.score===players[0].score).map(p=>p.display_name);
+$("winner").textContent=!top.length?"Kein Sieger.":top.length===1?`${top[0]} gewinnt!`:`${top.slice(0,-1).join(", ")} und ${top.at(-1)} gewinnen!`;
+$("finalScores").replaceChildren(...(players||[]).map(p=>{const rank=1+players.filter(o=>o.score>p.score).length;const li=el("li","platz"+rank);li.append(el("span","rank",rank),avatar(p.display_name),el("span","name",p.display_name),el("span","pts",`${p.score} Pkt`));return li}));
 }
 
 function subscribe(){
