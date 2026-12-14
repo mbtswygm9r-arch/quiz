@@ -54,9 +54,9 @@ try {
   // Etappe 3: 5 Fragen (oder alle, falls weniger), 40 s
   await host.locator('#countChoices label:not(.hidden)').first().waitFor({ timeout: 20000 });
   const five = host.locator('#countChoices input[value="5"]');
-  if (await five.isEnabled()) await host.locator('#countChoices label', { has: five }).click();
-  else await host.locator('#countChoices label', { hasText: 'Alle' }).click();
-  await host.locator('label', { hasText: '40 s' }).click();
+  if (await five.isEnabled()) await host.locator('#countChoices label:has(input[value="5"])').click();
+  else await host.locator('#countChoices label:has(input[value="all"])').click();
+  await host.locator('label:has(input[name="timeLimit"][value="40"])').click();
   await host.getByRole('button', { name: 'Quiz starten' }).click();
   await host.locator('#quiz').waitFor({ state: 'visible', timeout: 20000 });
   const total = Number((await host.locator('#questionTotal').innerText()).trim());
