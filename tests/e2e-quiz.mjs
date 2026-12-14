@@ -20,7 +20,9 @@ async function newPage(label) {
   });
   contexts.push(context);
   const page = await context.newPage();
-  page.on('console', m => { if (m.type() === 'error') errors.push(`${label}: ${m.text()}`); });
+  // Meldungen aus eingebetteten Fremd-Playern (z. B. YouTube) sind keine Fehler der App
+  const fremd = /Permissions policy violation/;
+  page.on('console', m => { if (m.type() === 'error' && !fremd.test(m.text())) errors.push(`${label}: ${m.text()}`); });
   page.on('pageerror', e => errors.push(`${label}: ${e.message}`));
   pages.push([label, page]);
   return page;
