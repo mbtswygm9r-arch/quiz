@@ -7,12 +7,18 @@ import { chromium } from '@playwright/test';
 
 const BASE = process.env.QUIZ_BASE || 'https://mbtswygm9r-arch.github.io/quiz';
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ slowMo: Number(process.env.SLOWMO || 300) });
 const errors = [];
 const pages = [];
+const contexts = [];
 
 async function newPage(label) {
-  const context = await browser.newContext();
+  const mobile = label !== 'host';
+  const context = await browser.newContext({
+    viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 720 },
+    recordVideo: { dir: `videos/${label}`, size: mobile ? { width: 390, height: 844 } : { width: 1280, height: 720 } },
+  });
+  contexts.push(context);
   const page = await context.newPage();
   page.on('console', m => { if (m.type() === 'error') errors.push(`${label}: ${m.text()}`); });
   page.on('pageerror', e => errors.push(`${label}: ${e.message}`));
@@ -91,6 +97,12 @@ try {
       await p.locator('#options button').first().click();
       await p.locator('#waiting').waitFor({ state: 'visible', timeout: 15000 });
     }
+    // Musikfragen: Player nur am TV, nichts auf den Handys
+    const hostMedia = await host.locator('#media audio, #media iframe').count();
+    const phoneMedia = (await anna.locator('audio, iframe').count()) + (await ben.locator('audio, iframe').count());
+    const questionText = await host.locator('#questionText').innerText();
+    console.log(`  Frage ${n}: "${questionText}" – Medien am TV: ${hostMedia}, auf Handys: ${phoneMedia}`);
+    check(phoneMedia === 0, `Frage ${n}: kein Audio/Video auf den Handys`);
     await host.locator('#reveal').waitFor({ state: 'visible', timeout: 20000 });
     check(true, `Frage ${n}: alle geantwortet, automatisch aufgelöst`);
   }
@@ -106,5 +118,6 @@ try {
   for (const [label, page] of pages) await page.screenshot({ path: `${label}-failure.png`, fullPage: true }).catch(() => {});
   process.exitCode = 1;
 } finally {
+  for (const c of contexts) await c.close().catch(() => {});
   await browser.close();
 }

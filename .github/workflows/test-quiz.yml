@@ -31,3 +31,11 @@ jobs:
           name: quiz-e2e-failure
           path: '*-failure.png'
           if-no-files-found: ignore
+
+      - name: Upload videos (TV und Handys)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quiz-e2e-videos
+          path: videos/
+          if-no-files-found: ignore
