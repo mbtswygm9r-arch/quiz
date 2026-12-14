@@ -24,6 +24,26 @@ input,select{width:100%;padding:10px;margin:6px 0;border:1px solid #d9dee8;borde
 <p>Verwalte Fragen und Antwortoptionen für das Quiz.</p>
 <p><a href="host.html">Zurück zum Host</a></p>
 
+<section id="loginBox" class="box hidden">
+<h2>Anmelden</h2>
+<form id="loginForm">
+<label>E-Mail</label>
+<input id="email" type="email" autocomplete="username" required>
+<label>Passwort</label>
+<input id="password" type="password" autocomplete="current-password" required>
+<button type="submit">Anmelden</button>
+<button type="button" id="magicLink">Login-Link per Mail</button>
+</form>
+<p class="klein">Noch kein Passwort? Login-Link anfordern, danach kannst du hier ein Passwort setzen.</p>
+<p id="loginMeldung"></p>
+</section>
+
+<div id="adminBereich" class="hidden">
+<p class="klein">Angemeldet als <span id="userEmail"></span> · <button id="logout">Abmelden</button></p>
+<details class="box"><summary>Passwort setzen oder ändern</summary>
+<form id="pwForm"><input id="newPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Neues Passwort (mind. 8 Zeichen)" required><button type="submit">Speichern</button></form>
+<p id="pwMeldung"></p>
+</details>
 <section class="box">
 <h2 id="formTitle">Neue Frage</h2>
 <label>Fragetext</label>
@@ -57,29 +77,76 @@ input,select{width:100%;padding:10px;margin:6px 0;border:1px solid #d9dee8;borde
 <h2>Fragen</h2>
 <div id="liste"></div>
 </section>
+</div>
 
 <script type="module">
 import{createClient}from"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT");
+// eigener Speicher-Schlüssel, damit der Admin-Login nicht die anonyme Host-/Spieler-Sitzung im selben Browser ersetzt
+const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT",{auth:{storageKey:"quiz-admin-auth"}});
 const $=id=>document.getElementById(id);
 let bearbeiteId=null;
 
 function meldung(t,cls=""){const m=$("meldung");m.textContent=t;m.className=cls}
 function toggleMusic(){$("musicFelder").classList.toggle("hidden",$("quizType").value!=="music")}
 
-async function login(){const{data:{session}}=await supabase.auth.getSession();if(!session)await supabase.auth.signInAnonymously()}
+function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n}
+
+async function pruefeLogin(){
+const{data:{session}}=await supabase.auth.getSession();
+if(!session||session.user.is_anonymous){$("loginBox").classList.remove("hidden");$("adminBereich").classList.add("hidden");return}
+const{data:istAdmin,error}=await supabase.rpc("is_admin");
+if(error||!istAdmin){
+await supabase.auth.signOut();
+$("loginMeldung").textContent=error?"Fehler: "+error.message:"Dieses Konto ist kein Admin.";$("loginMeldung").className="error";
+$("loginBox").classList.remove("hidden");$("adminBereich").classList.add("hidden");return;
+}
+$("userEmail").textContent=session.user.email;
+$("loginBox").classList.add("hidden");$("adminBereich").classList.remove("hidden");
+ladeFragen();
+}
+
+$("loginForm").onsubmit=async e=>{
+e.preventDefault();
+$("loginMeldung").textContent="Melde an …";$("loginMeldung").className="";
+const{error}=await supabase.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
+if(error){$("loginMeldung").textContent="Anmeldung fehlgeschlagen: "+error.message;$("loginMeldung").className="error";return}
+$("password").value="";$("loginMeldung").textContent="";
+pruefeLogin();
+};
+$("magicLink").onclick=async()=>{
+const email=$("email").value.trim();
+if(!email){$("loginMeldung").textContent="Bitte E-Mail eingeben.";$("loginMeldung").className="error";return}
+const redirect=new URL("admin.html",location.href);redirect.search="";redirect.hash="";
+const{error}=await supabase.auth.signInWithOtp({email,options:{emailRedirectTo:redirect.toString()}});
+$("loginMeldung").textContent=error?"Fehler: "+error.message:"Link verschickt. Bitte Mail öffnen und den Link in diesem Browser anklicken.";
+$("loginMeldung").className=error?"error":"success";
+};
+$("pwForm").onsubmit=async e=>{
+e.preventDefault();
+const{error}=await supabase.auth.updateUser({password:$("newPassword").value});
+$("newPassword").value="";
+$("pwMeldung").textContent=error?"Fehler: "+error.message:"Passwort gespeichert.";$("pwMeldung").className=error?"error":"success";
+};
+supabase.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_IN")setTimeout(pruefeLogin,0)});
+$("logout").onclick=async()=>{await supabase.auth.signOut();pruefeLogin()};
 
 async function ladeFragen(){
 const{data,error}=await supabase.from("questions").select("*,question_options(*)").order("created_at",{ascending:false});
 if(error)return meldung("Fehler: "+error.message,"error");
-$("liste").innerHTML=data.map(f=>`
-<div class="frage">
-<strong>${f.display_text}</strong>
-<div class="klein">Typ: ${f.quiz_type}${f.media_type?" · Quelle: "+f.media_type:""}</div>
-<div class="optionen">${f.question_options.map(o=>`<div class="klein">${o.is_correct?"✓":"•"} ${o.option_text}</div>`).join("")}</div>
-<button onclick="window.bearbeite('${f.id}')">Bearbeiten</button>
-<button onclick="window.loesche('${f.id}')">Löschen</button>
-</div>`).join("")||"<p>Noch keine Fragen.</p>";
+const liste=$("liste");liste.replaceChildren();
+if(!data.length){liste.appendChild(el("p",null,"Noch keine Fragen."));return}
+for(const f of data){
+const box=el("div","frage");
+box.appendChild(el("strong",null,f.display_text));
+box.appendChild(el("div","klein",`Typ: ${f.quiz_type}${f.media_type?" · Quelle: "+f.media_type:""}`));
+const opts=el("div","optionen");
+[...f.question_options].sort((a,b)=>a.sort_order-b.sort_order).forEach(o=>opts.appendChild(el("div","klein",`${o.is_correct?"✓":"•"} ${o.option_text}`)));
+box.appendChild(opts);
+const b1=el("button",null,"Bearbeiten");b1.onclick=()=>window.bearbeite(f.id);
+const b2=el("button",null,"Löschen");b2.onclick=()=>window.loesche(f.id);
+box.append(b1," ",b2);
+liste.appendChild(box);
+}
 }
 
 window.bearbeite=async id=>{
@@ -92,6 +159,7 @@ $("quizType").value=f.quiz_type||"multiple_choice";
 toggleMusic();
 $("mediaType").value=f.media_type||"apple";
 $("mediaUrl").value=f.media_url||"";
+f.question_options.sort((a,b)=>a.sort_order-b.sort_order);
 const inputs=[...document.querySelectorAll(".option")];
 f.question_options.forEach((o,i)=>{if(inputs[i])inputs[i].value=o.option_text});
 const richtig=f.question_options.findIndex(o=>o.is_correct);
@@ -102,9 +170,8 @@ $("abbrechen").classList.remove("hidden");
 
 window.loesche=async id=>{
 if(!confirm("Frage wirklich löschen?"))return;
-await supabase.from("question_options").delete().eq("question_id",id);
 const{error}=await supabase.from("questions").delete().eq("id",id);
-if(error)return meldung("Fehler: "+error.message,"error");
+if(error)return meldung(/foreign key/i.test(error.message)?"Diese Frage wurde schon gespielt und kann nicht gelöscht werden.":"Fehler: "+error.message,"error");
 meldung("Frage gelöscht.","success");ladeFragen();
 }
 
@@ -120,14 +187,22 @@ if(istMusik&&!$("mediaUrl").value.trim())return meldung("Bitte eine Musik-Quelle
 const daten={display_text:text,quiz_type:$("quizType").value,media_type:istMusik?$("mediaType").value:null,media_url:istMusik?$("mediaUrl").value.trim():null};
 try{
 if(bearbeiteId){
-await supabase.from("questions").update(daten).eq("id",bearbeiteId);
-await supabase.from("question_options").delete().eq("question_id",bearbeiteId);
-await supabase.from("question_options").insert(optionen.map((t,i)=>({question_id:bearbeiteId,option_text:t,is_correct:i===richtigIndex,sort_order:i})));
+const{error:eq}=await supabase.from("questions").update(daten).eq("id",bearbeiteId);
+if(eq)throw eq;
+// Optionen an Ort und Stelle ändern: gespielte Optionen hängen an Spielerantworten
+const{data:alt,error:ea}=await supabase.from("question_options").select("id,sort_order").eq("question_id",bearbeiteId).order("sort_order");
+if(ea)throw ea;
+for(let i=0;i<optionen.length;i++){
+const row={option_text:optionen[i],is_correct:i===richtigIndex,sort_order:i};
+const r=alt[i]?await supabase.from("question_options").update(row).eq("id",alt[i].id):await supabase.from("question_options").insert({...row,question_id:bearbeiteId});
+if(r.error)throw r.error;
+}
 meldung("Frage aktualisiert.","success");
 }else{
 const{data:f,error:e}=await supabase.from("questions").insert(daten).select().single();
 if(e)throw e;
-await supabase.from("question_options").insert(optionen.map((t,i)=>({question_id:f.id,option_text:t,is_correct:i===richtigIndex,sort_order:i})));
+const{error:eo}=await supabase.from("question_options").insert(optionen.map((t,i)=>({question_id:f.id,option_text:t,is_correct:i===richtigIndex,sort_order:i})));
+if(eo)throw eo;
 meldung("Frage angelegt.","success");
 }
 bearbeiteId=null;
@@ -139,7 +214,7 @@ ladeFragen();
 }
 
 $("quizType").onchange=toggleMusic;
-await login();ladeFragen();
+pruefeLogin();
 </script>
 </body>
 </html>
