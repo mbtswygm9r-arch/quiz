@@ -73,13 +73,13 @@ button.danger{background:transparent;color:var(--bad);border:2px solid rgba(255,
 button.small{padding:8px 14px;font-size:.9rem;border-radius:10px}
 button.block{width:100%}
 
-input,select{
+input,select,textarea{
   width:100%;padding:14px 16px;margin:6px 0 14px;
   background:var(--bg);color:var(--text);border:2px solid var(--line);border-radius:12px;
   font:inherit;font-size:1.05rem;
 }
 input::placeholder{color:#5e5e70}
-input:focus,select:focus{border-color:var(--gold);outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--gold);outline:none}
 label{font-size:.85rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
 
 .status{font-weight:700;min-height:1.4em}
@@ -161,7 +161,7 @@ body.tv{font-size:clamp(16px,1.25vw,28px);overflow-x:hidden}
 .tv #answers{display:grid;grid-template-columns:repeat(auto-fill,minmax(16em,1fr));gap:.7em;grid-column:1/-1}
 .tv .antwort{display:flex;align-items:center;gap:.6em;padding:.7em 1em;border-radius:14px;background:var(--surface);border:2px solid var(--line);font-size:1.1em}
 .tv .antwort b{font-weight:800}
-.tv .antwort .was{color:var(--muted);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tv .antwort .was{color:var(--muted);flex:1;min-width:0;overflow-wrap:anywhere}
 .tv .antwort .icon{font-weight:900;font-size:1.3em}
 .tv .antwort.richtig{border-color:var(--ok);background:var(--ok-bg);color:var(--text)}
 .tv .antwort.richtig .icon{color:var(--ok)}
@@ -312,3 +312,25 @@ body.admin{font-size:16px}
 .choices input:checked+span{background:var(--gold);border-color:var(--gold);color:var(--gold-ink)}
 .choices input:focus-visible+span{outline:3px solid var(--hot);outline-offset:2px}
 .settings{display:grid;grid-template-columns:1fr 1fr;gap:0 1.5em;margin-top:1em}
+
+/* Etappe 4: Bilderrätsel, Musik-Ausschnitte, Freitext */
+.tv .q-tags{display:flex;align-items:center;gap:.6em}
+.tv .q-image{display:block;max-width:min(80vw,1100px);max-height:55vh;margin:0 auto;border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.5);object-fit:contain}
+.hidden-player{position:absolute!important;width:1px!important;height:1px!important;opacity:0;pointer-events:none}
+.tv #media:has(.hidden-player)::before{content:"♫ Hör genau hin";display:block;font-family:var(--display);text-transform:uppercase;color:var(--hot);font-size:1.4em;margin-bottom:.4em;letter-spacing:.05em}
+.tv #replayButton{display:block;margin:.6em auto 0}
+.phone .text-answer{display:flex;flex-direction:column;gap:10px}
+.phone .text-answer input{margin:0}
+/* Admin: Suche, Treffer, Vorschau */
+textarea{resize:vertical;line-height:1.4}
+.admin form.suche{display:flex;gap:10px;align-items:center}
+.admin form.suche input{margin:6px 0}
+.admin form.suche button{white-space:nowrap}
+.admin .treffer{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.admin .treffer img{width:48px;height:48px;border-radius:8px;object-fit:cover;flex:none}
+.admin .treffer .info{flex:1;min-width:0;display:flex;flex-direction:column}
+.admin .treffer .info b,.admin .treffer .info span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.admin .treffer button{margin:0}
+.admin .vorschau{display:block;max-width:100%;max-height:240px;border-radius:12px;margin:6px 0 14px}
+.admin .vorschau.hidden{display:none}
+.admin #probehoeren{margin-bottom:16px}

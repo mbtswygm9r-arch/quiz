@@ -40,27 +40,66 @@
 <section class="card">
 <h2 id="formTitle">Neue Frage</h2>
 <label for="frageText">Fragetext</label>
-<input id="frageText" placeholder="Frage eingeben">
+<input id="frageText" placeholder="z. B. Welcher Song läuft gerade?">
 <div class="grid2">
 <div>
 <label for="quizType">Typ</label>
 <select id="quizType">
-<option value="multiple_choice">Multiple Choice</option>
-<option value="music">Musik erraten</option>
+<option value="multiple_choice">Textfrage</option>
+<option value="image">Bilderrätsel</option>
+<option value="music">Musik: Song läuft</option>
+<option value="music_steps">Musik: stufenweise (1/3/5/10/20 s)</option>
 </select>
 </div>
+<div>
+<label for="answerMode">Antwort auf dem Handy</label>
+<select id="answerMode">
+<option value="choice">Multiple Choice (4 Antworten)</option>
+<option value="text">Freitext</option>
+</select>
+</div>
+</div>
+
+<div id="bildFelder" class="hidden">
+<label for="bildDatei">Bild hochladen (JPG, PNG, WebP, GIF, max. 5 MB)</label>
+<input id="bildDatei" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+<label for="imageUrl">oder Bild-URL</label>
+<input id="imageUrl" placeholder="https://…">
+<img id="bildVorschau" class="vorschau hidden" alt="Vorschau">
+</div>
+
 <div id="musicFelder" class="hidden">
+<label for="itunesSuche">iTunes-Suche</label>
+<form id="itunesForm" class="suche"><input id="itunesSuche" placeholder="Song oder Künstler, z. B. Sido Mein Block"><button type="submit" class="ghost">Suchen</button></form>
+<div id="itunesTreffer"></div>
+<div class="grid2">
+<div>
 <label for="mediaType">Quelle</label>
 <select id="mediaType">
-<option value="apple">Apple Music / iTunes</option>
+<option value="apple">Apple / iTunes-Preview</option>
 <option value="youtube">YouTube</option>
 </select>
 </div>
+<div>
+<label for="mediaUrl">Preview-URL oder YouTube-Link</label>
+<input id="mediaUrl" placeholder="https://audio-ssl.itunes.apple.com/… oder https://youtu.be/…">
 </div>
-<div id="musicUrlFeld" class="hidden">
-<label for="mediaUrl">Link oder Preview-URL</label>
-<input id="mediaUrl" placeholder="Apple-Preview oder YouTube-Link">
 </div>
+<div class="grid2">
+<div>
+<label for="mediaStart">Start bei (Sekunden)</label>
+<input id="mediaStart" type="number" min="0" step="0.5" value="0">
+</div>
+<div id="laengeFeld">
+<label for="mediaDuration">Länge (Sekunden, leer = bis zum Ende)</label>
+<input id="mediaDuration" type="number" min="1" step="0.5" placeholder="leer">
+</div>
+</div>
+<button type="button" id="probehoeren" class="ghost small">▶ Probehören</button>
+<div id="probePlayer"></div>
+</div>
+
+<div id="mcFelder">
 <label>Antworten (richtige markieren)</label>
 <div id="optionen">
 <div><input class="option" placeholder="Antwort 1"><label><input type="radio" name="richtig" value="0" checked> Richtig</label></div>
@@ -68,6 +107,31 @@
 <div><input class="option" placeholder="Antwort 3"><label><input type="radio" name="richtig" value="2"> Richtig</label></div>
 <div><input class="option" placeholder="Antwort 4"><label><input type="radio" name="richtig" value="3"> Richtig</label></div>
 </div>
+</div>
+
+<div id="textFelder" class="hidden">
+<label for="richtigeAntworten">Richtige Antworten (eine pro Zeile, z. B. „Bushido“ und „Sonny Black“)</label>
+<textarea id="richtigeAntworten" rows="4" placeholder="Bushido&#10;Sonny Black"></textarea>
+<div class="grid2">
+<div>
+<label for="toleranz">Erlaubte Tippfehler</label>
+<select id="toleranz">
+<option value="">Automatisch (nach Wortlänge)</option>
+<option value="0">0 (exakt)</option>
+<option value="1">1</option>
+<option value="2">2</option>
+<option value="3">3</option>
+</select>
+</div>
+<div>
+<label for="testAntwort">Antwort testen (gespeicherte Frage)</label>
+<form id="testForm" class="suche"><input id="testAntwort" placeholder="z. B. Buschido"><button type="submit" class="ghost">Prüfen</button></form>
+<p id="testErgebnis" class="klein"></p>
+</div>
+</div>
+<p class="klein">Groß-/Kleinschreibung, Umlaute (ä = ae), Satzzeichen und Leerzeichen spielen keine Rolle.</p>
+</div>
+
 <div class="actions">
 <button id="speichern">Speichern</button>
 <button id="abbrechen" class="ghost hidden">Abbrechen</button>
@@ -87,10 +151,19 @@ import{createClient}from"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+e
 // eigener Speicher-Schlüssel, damit der Admin-Login nicht die anonyme Host-/Spieler-Sitzung im selben Browser ersetzt
 const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT",{auth:{storageKey:"quiz-admin-auth"}});
 const $=id=>document.getElementById(id);
-let bearbeiteId=null;
+let bearbeiteId=null,fragen=[];
+const TYP_NAME={multiple_choice:"Textfrage",image:"Bilderrätsel",music:"Musik",music_steps:"Musik stufenweise"};
 
 function meldung(t,cls=""){const m=$("meldung");m.textContent=t;m.className=cls}
-function toggleMusic(){const aus=$("quizType").value!=="music";$("musicFelder").classList.toggle("hidden",aus);$("musicUrlFeld").classList.toggle("hidden",aus)}
+function show(id,on=true){$(id).classList.toggle("hidden",!on)}
+function felderAnpassen(){
+const typ=$("quizType").value,modus=$("answerMode").value;
+show("bildFelder",typ==="image");
+show("musicFelder",typ==="music"||typ==="music_steps");
+show("laengeFeld",typ==="music");
+show("mcFelder",modus==="choice");
+show("textFelder",modus==="text");
+}
 
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n}
 
@@ -134,91 +207,211 @@ supabase.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_IN")setTimeout(pruefeLogin,
 $("logout").onclick=async()=>{await supabase.auth.signOut();pruefeLogin()};
 
 async function ladeFragen(){
-const{data,error}=await supabase.from("questions").select("*,question_options(*)").order("created_at",{ascending:false});
+const{data,error}=await supabase.rpc("admin_questions");
 if(error)return meldung("Fehler: "+error.message,"error");
+fragen=data||[];
 const liste=$("liste");liste.replaceChildren();
-if(!data.length){liste.appendChild(el("p",null,"Noch keine Fragen."));return}
-for(const f of data){
+if(!fragen.length){liste.appendChild(el("p",null,"Noch keine Fragen."));return}
+for(const f of fragen){
 const box=el("div","frage");
 box.appendChild(el("strong",null,f.display_text));
 box.appendChild(el("div",null));
-box.appendChild(el("span","tag"+(f.quiz_type==="music"?" music":""),f.quiz_type==="music"?`Musik · ${f.media_type||"?"}`:f.quiz_type==="multiple_choice"?"Multiple Choice":f.quiz_type));
+const musik=f.quiz_type==="music"||f.quiz_type==="music_steps";
+box.appendChild(el("span","tag"+(musik?" music":""),(TYP_NAME[f.quiz_type]||f.quiz_type)+(musik?` · ${f.media_type||"?"}`:"")));
+box.appendChild(el("span","tag",f.answer_mode==="text"?"Freitext":"Multiple Choice"));
 const opts=el("div","optionen");
-[...f.question_options].sort((a,b)=>a.sort_order-b.sort_order).forEach(o=>opts.appendChild(el("div","klein"+(o.is_correct?" korrekt":""),`${o.is_correct?"✓":"•"} ${o.option_text}`)));
+if(f.answer_mode==="text")(f.answers.length?f.answers:["(keine richtige Antwort hinterlegt)"]).forEach(t=>opts.appendChild(el("div","klein korrekt","✓ "+t)));
+else f.options.forEach(o=>opts.appendChild(el("div","klein"+(o.is_correct?" korrekt":""),`${o.is_correct?"✓":"•"} ${o.option_text}`)));
 box.appendChild(opts);
-const b1=el("button","ghost small","Bearbeiten");b1.onclick=()=>window.bearbeite(f.id);
-const b2=el("button","danger small","Löschen");b2.onclick=()=>window.loesche(f.id);
+const b1=el("button","ghost small","Bearbeiten");b1.onclick=()=>bearbeite(f.id);
+const b2=el("button","danger small","Löschen");b2.onclick=()=>loesche(f.id);
 const act=el("div","actions");act.append(b1,b2);box.append(act);
 liste.appendChild(box);
 }
 }
 
-window.bearbeite=async id=>{
-const{data:f}=await supabase.from("questions").select("*,question_options(*)").eq("id",id).single();
-if(!f)return;
-bearbeiteId=id;
+function formularLeeren(){
+bearbeiteId=null;$("formTitle").textContent="Neue Frage";
+for(const id of["frageText","mediaUrl","imageUrl","mediaDuration","richtigeAntworten","testAntwort","itunesSuche"])$(id).value="";
+$("mediaStart").value="0";$("toleranz").value="";$("bildDatei").value="";$("testErgebnis").textContent="";
+[...document.querySelectorAll(".option")].forEach(i=>i.value="");
+document.querySelector('input[name=richtig][value="0"]').checked=true;
+$("itunesTreffer").replaceChildren();$("probePlayer").replaceChildren();bildVorschau();
+$("abbrechen").classList.add("hidden");felderAnpassen();
+}
+
+function bearbeite(id){
+const f=fragen.find(x=>x.id===id);if(!f)return;
+formularLeeren();bearbeiteId=id;
 $("formTitle").textContent="Frage bearbeiten";
 $("frageText").value=f.display_text;
 $("quizType").value=f.quiz_type||"multiple_choice";
-toggleMusic();
-$("mediaType").value=f.media_type||"apple";
-$("mediaUrl").value=f.media_url||"";
-f.question_options.sort((a,b)=>a.sort_order-b.sort_order);
+$("answerMode").value=f.answer_mode||"choice";
+$("mediaType").value=f.media_type&&f.media_type!=="image"?f.media_type:"apple";
+$("mediaUrl").value=f.media_type!=="image"?(f.media_url||""):"";
+$("imageUrl").value=f.image_url||(f.media_type==="image"?f.media_url||"":"");
+$("mediaStart").value=f.media_start_s??0;
+$("mediaDuration").value=f.media_duration_s??"";
+$("toleranz").value=f.typo_tolerance??"";
+$("richtigeAntworten").value=(f.answers||[]).join("\n");
 const inputs=[...document.querySelectorAll(".option")];
-f.question_options.forEach((o,i)=>{if(inputs[i])inputs[i].value=o.option_text});
-const richtig=f.question_options.findIndex(o=>o.is_correct);
-const radios=[...document.querySelectorAll('input[name=richtig]')];
-radios.forEach(r=>r.checked=Number(r.value)===richtig);
+f.options.forEach((o,i)=>{if(inputs[i])inputs[i].value=o.option_text});
+const richtig=f.options.findIndex(o=>o.is_correct);
+document.querySelectorAll('input[name=richtig]').forEach(r=>r.checked=Number(r.value)===Math.max(0,richtig));
+bildVorschau();felderAnpassen();
 $("abbrechen").classList.remove("hidden");
 $("formTitle").scrollIntoView({behavior:"smooth",block:"start"});
 }
 
-window.loesche=async id=>{
+async function loesche(id){
 if(!confirm("Frage wirklich löschen?"))return;
 const{error}=await supabase.from("questions").delete().eq("id",id);
 if(error)return meldung(/foreign key/i.test(error.message)?"Diese Frage wurde schon gespielt und kann nicht gelöscht werden.":"Fehler: "+error.message,"error");
 meldung("Frage gelöscht.","success");ladeFragen();
 }
 
-$("abbrechen").onclick=()=>{bearbeiteId=null;$("formTitle").textContent="Neue Frage";$("frageText").value="";[...document.querySelectorAll(".option")].forEach(i=>i.value="");$("mediaUrl").value="";$("abbrechen").classList.add("hidden")};
+// --- Bild ---
+function bildVorschau(){const u=$("imageUrl").value.trim();$("bildVorschau").src=u||"";show("bildVorschau",!!u)}
+$("imageUrl").oninput=bildVorschau;
+$("bildDatei").onchange=async()=>{
+const file=$("bildDatei").files[0];if(!file)return;
+if(file.size>5*1024*1024)return meldung("Bild ist größer als 5 MB.","error");
+meldung("Lade Bild hoch …");
+const ext=(file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"");
+const pfad=`${crypto.randomUUID()}.${ext}`;
+const{error}=await supabase.storage.from("question-media").upload(pfad,file,{contentType:file.type});
+if(error)return meldung("Upload fehlgeschlagen: "+error.message,"error");
+$("imageUrl").value=supabase.storage.from("question-media").getPublicUrl(pfad).data.publicUrl;
+bildVorschau();meldung("Bild hochgeladen.","success");
+};
+
+// --- iTunes-Suche (JSONP, läuft im Browser) ---
+function itunesSuche(term){
+return new Promise((resolve,reject)=>{
+const cb="itunesCb"+Date.now();const sc=document.createElement("script");
+const fertig=()=>{delete window[cb];sc.remove()};
+window[cb]=d=>{fertig();resolve(d)};
+sc.onerror=()=>{fertig();reject(new Error("iTunes nicht erreichbar"))};
+sc.src=`https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=song&country=DE&limit=8&callback=${cb}`;
+document.head.appendChild(sc);
+});
+}
+function ohneFeat(t){return(t||"").replace(/\s*[\(\[](feat|ft|with)\.?[^\)\]]*[\)\]]/gi,"").trim()}
+$("itunesForm").onsubmit=async e=>{
+e.preventDefault();
+const term=$("itunesSuche").value.trim();if(!term)return;
+const box=$("itunesTreffer");box.replaceChildren(el("p","klein","Suche …"));
+try{
+const d=await itunesSuche(term);
+box.replaceChildren();
+if(!d.results?.length)return box.appendChild(el("p","klein","Nichts gefunden."));
+for(const t of d.results){
+if(!t.previewUrl)continue;
+const row=el("div","treffer");
+const img=el("img");img.src=t.artworkUrl60||"";img.alt="";
+const info=el("div","info");info.append(el("b",null,t.trackName),el("span","klein",`${t.artistName} · ${t.collectionName||""}`));
+const play=el("button","ghost small","▶");
+play.onclick=()=>{const a=el("audio");a.src=t.previewUrl;a.controls=true;a.autoplay=true;$("probePlayer").replaceChildren(a)};
+const nimm=el("button","small","Übernehmen");
+nimm.onclick=()=>{
+$("mediaType").value="apple";$("mediaUrl").value=t.previewUrl;
+const song=ohneFeat(t.trackName);
+if($("answerMode").value==="text"){if(!$("richtigeAntworten").value.trim())$("richtigeAntworten").value=song}
+else{const o=document.querySelector(".option");if(!o.value.trim()){o.value=song;document.querySelector('input[name=richtig][value="0"]').checked=true}}
+meldung(`Übernommen: ${song} von ${t.artistName}. Antworten bei Bedarf anpassen (z. B. Künstler statt Song).`,"success");
+};
+row.append(img,info,play,nimm);box.appendChild(row);
+}
+}catch(err){box.replaceChildren(el("p","error",err.message))}
+};
+
+// --- Probehören mit Start/Länge ---
+$("probehoeren").onclick=()=>{
+const url=$("mediaUrl").value.trim();if(!url)return meldung("Bitte erst eine Musik-Quelle angeben.","error");
+const start=Number($("mediaStart").value)||0;
+const dur=$("quizType").value==="music_steps"?1:Number($("mediaDuration").value)||null;
+const box=$("probePlayer");box.replaceChildren();
+if($("mediaType").value==="apple"){
+const a=el("audio");a.src=url;a.controls=true;
+a.addEventListener("loadedmetadata",()=>{a.currentTime=start;a.play()},{once:true});
+if(dur)a.addEventListener("playing",()=>setTimeout(()=>a.pause(),dur*1000),{once:true});
+box.appendChild(a);
+}else{
+const m=url.match(/(?:youtu\.be\/|v=|embed\/)([\w-]{6,})/);if(!m)return meldung("YouTube-Link nicht erkannt.","error");
+const u=new URL("https://www.youtube.com/embed/"+m[1]);u.searchParams.set("autoplay","1");u.searchParams.set("start",String(Math.floor(start)));
+if(dur)u.searchParams.set("end",String(Math.ceil(start+dur)));
+const f=el("iframe");f.src=u;f.allow="autoplay; encrypted-media";box.appendChild(f);
+}
+};
+
+// --- Freitext testen ---
+$("testForm").onsubmit=async e=>{
+e.preventDefault();
+if(!bearbeiteId)return $("testErgebnis").textContent="Erst speichern, dann testen.";
+const{data,error}=await supabase.rpc("admin_test_answer",{p_question_id:bearbeiteId,p_text:$("testAntwort").value});
+$("testErgebnis").textContent=error?"Fehler: "+error.message:data?"✓ würde als richtig gewertet":"✗ würde als falsch gewertet";
+$("testErgebnis").className="klein "+(error||!data?"error":"success");
+};
+
+$("abbrechen").onclick=formularLeeren;
 
 $("speichern").onclick=async()=>{
 const text=$("frageText").value.trim();
+const typ=$("quizType").value,modus=$("answerMode").value;
+const musik=typ==="music"||typ==="music_steps";
 const optionen=[...document.querySelectorAll(".option")].map(i=>i.value.trim());
 const richtigIndex=Number(document.querySelector('input[name=richtig]:checked').value);
-const istMusik=$("quizType").value==="music";
-if(!text||optionen.some(o=>!o))return meldung("Bitte Frage und alle Antworten ausfüllen.","error");
-if(istMusik&&!$("mediaUrl").value.trim())return meldung("Bitte eine Musik-Quelle angeben.","error");
-const daten={display_text:text,quiz_type:$("quizType").value,media_type:istMusik?$("mediaType").value:null,media_url:istMusik?$("mediaUrl").value.trim():null};
+const antworten=$("richtigeAntworten").value.split("\n").map(t=>t.trim()).filter(Boolean);
+if(!text)return meldung("Bitte einen Fragetext eingeben.","error");
+if(modus==="choice"&&optionen.some(o=>!o))return meldung("Bitte alle vier Antworten ausfüllen.","error");
+if(modus==="text"&&!antworten.length)return meldung("Bitte mindestens eine richtige Antwort eintragen.","error");
+if(musik&&!$("mediaUrl").value.trim())return meldung("Bitte eine Musik-Quelle angeben.","error");
+if(typ==="image"&&!$("imageUrl").value.trim())return meldung("Bitte ein Bild hochladen oder eine Bild-URL angeben.","error");
+const dauer=$("mediaDuration").value.trim();
+const daten={
+display_text:text,quiz_type:typ,answer_mode:modus,
+media_type:musik?$("mediaType").value:null,
+media_url:musik?$("mediaUrl").value.trim():null,
+media_start_s:musik?Math.max(0,Number($("mediaStart").value)||0):0,
+media_duration_s:typ==="music"&&dauer?Math.max(1,Number(dauer)):null,
+image_url:typ==="image"?$("imageUrl").value.trim():null,
+typo_tolerance:$("toleranz").value===""?null:Number($("toleranz").value)
+};
 try{
-if(bearbeiteId){
-const{error:eq}=await supabase.from("questions").update(daten).eq("id",bearbeiteId);
-if(eq)throw eq;
+let id=bearbeiteId;
+if(id){
+const{error}=await supabase.from("questions").update(daten).eq("id",id);
+if(error)throw error;
+}else{
+const{data:f,error}=await supabase.from("questions").insert(daten).select("id").single();
+if(error)throw error;
+id=f.id;
+}
+if(modus==="choice"){
 // Optionen an Ort und Stelle ändern: gespielte Optionen hängen an Spielerantworten
-const{data:alt,error:ea}=await supabase.from("question_options").select("id,sort_order").eq("question_id",bearbeiteId).order("sort_order");
+const{data:alt,error:ea}=await supabase.from("question_options").select("id,sort_order").eq("question_id",id).order("sort_order");
 if(ea)throw ea;
 for(let i=0;i<optionen.length;i++){
 const row={option_text:optionen[i],is_correct:i===richtigIndex,sort_order:i};
-const r=alt[i]?await supabase.from("question_options").update(row).eq("id",alt[i].id):await supabase.from("question_options").insert({...row,question_id:bearbeiteId});
+const r=alt[i]?await supabase.from("question_options").update(row).eq("id",alt[i].id):await supabase.from("question_options").insert({...row,question_id:id});
 if(r.error)throw r.error;
 }
-meldung("Frage aktualisiert.","success");
-}else{
-const{data:f,error:e}=await supabase.from("questions").insert(daten).select().single();
-if(e)throw e;
-const{error:eo}=await supabase.from("question_options").insert(optionen.map((t,i)=>({question_id:f.id,option_text:t,is_correct:i===richtigIndex,sort_order:i})));
-if(eo)throw eo;
-meldung("Frage angelegt.","success");
 }
-bearbeiteId=null;
-$("formTitle").textContent="Neue Frage";
-$("frageText").value="";[...document.querySelectorAll(".option")].forEach(i=>i.value="");$("mediaUrl").value="";
-$("abbrechen").classList.add("hidden");
+const{error:ed}=await supabase.from("question_answers").delete().eq("question_id",id);
+if(ed)throw ed;
+if(modus==="text"){
+const{error:ei}=await supabase.from("question_answers").insert(antworten.map((t,i)=>({question_id:id,answer_text:t,sort_order:i})));
+if(ei)throw ei;
+}
+meldung(bearbeiteId?"Frage aktualisiert.":"Frage angelegt.","success");
+formularLeeren();
 ladeFragen();
 }catch(e){meldung("Fehler: "+e.message,"error")}
-}
+};
 
-$("quizType").onchange=toggleMusic;
+$("quizType").onchange=()=>{if($("quizType").value==="music_steps")$("answerMode").value="text";felderAnpassen()};
+$("answerMode").onchange=felderAnpassen;
+felderAnpassen();
 pruefeLogin();
 </script>
 </body>

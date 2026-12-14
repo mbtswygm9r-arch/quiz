@@ -17,19 +17,23 @@
 <div id="loading" class="card state">Lade Quiz …</div>
 <div id="question" class="hidden">
 <div class="q-meta">
-<span class="pill">Deine Antwort</span>
+<span class="pill" id="qPill">Deine Antwort</span>
 <p class="countdown"><span id="countdown">40</span> s</p>
 </div>
 <div id="timebar" class="timebar"><i></i></div>
 <p id="questionText"></p>
 <div id="options"></div>
+<form id="textForm" class="text-answer hidden" autocomplete="off">
+<input id="textAnswer" maxlength="200" placeholder="Deine Antwort" enterkeyhint="send" autocapitalize="off" spellcheck="false">
+<button type="submit" id="textSubmit">Absenden</button>
+</form>
 <p id="answerError" class="falsch"></p>
 <div class="pausebar"><button id="pauseButton" class="ghost">Pause</button></div>
 </div>
 <div id="waiting" class="card state hidden">
 <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
 <div class="big">Antwort ist drin</div>
-<p class="lead">Warte auf die Auflösung am TV …</p>
+<p class="lead" id="waitingText">Warte auf die Auflösung am TV …</p>
 <div class="pausebar"><button id="pauseButtonWaiting" class="ghost">Pause</button></div>
 </div>
 <div id="result" class="card state hidden">
@@ -77,26 +81,44 @@ return data;
 
 // Realtime kann load() mehrfach kurz hintereinander auslösen: nur der jüngste Aufruf darf rendern,
 // und eine Frage wird pro Runde nur einmal aufgebaut (sonst verschwindet z. B. "Antwort gespeichert").
-let loadSeq=0,renderedRoundId=null;
+let loadSeq=0,renderedKey=null;
+const STEP_S=[1,3,5,10,20];
 async function load(){
 if(!lobbyId)return;
 const my=++loadSeq;
 const{data:r}=await supabase.from("rounds").select("*").eq("lobby_id",lobbyId).eq("status","active").order("started_at",{ascending:false}).limit(1).maybeSingle();
 if(my!==loadSeq)return;
 if(!r){hideAll();$("loading").textContent="Warte auf Host …";show("loading");return}
-if(round?.id!==r.id){answered=false;$("answerError").textContent="";if(paused)setPaused(false)}
-const sameRound=round?.id===r.id;
+const key=r.id+":"+(r.step||1);
+if(round?.id!==r.id&&paused)setPaused(false);
 round=r;
 if(r.revealed_at)return showResult(r);
-if(sameRound&&renderedRoundId===r.id)return;
-renderedRoundId=r.id;
-if(!answered){const p=await getPlayer();if(p){const{data:mine}=await supabase.from("player_answers").select("id").eq("round_id",r.id).eq("player_id",p.id).maybeSingle();if(mine)answered=true}}
+// pro Runde und Stufe nur einmal aufbauen
+if(renderedKey===key)return;
+renderedKey=key;answered=false;$("answerError").textContent="";
+{const p=await getPlayer();if(p){const{data:mine}=await supabase.from("player_answers").select("id").eq("round_id",r.id).eq("player_id",p.id).eq("step",r.step||1).maybeSingle();if(mine)answered=true}}
+const steps=r.step_count>1;
+$("qPill").textContent=steps?`Stufe ${r.step}/${r.step_count}`:"Deine Antwort";
+$("waitingText").textContent=steps&&r.step<r.step_count?"Tipp ist drin. Liegt nicht jeder richtig, kommt ein längerer Ausschnitt.":"Warte auf die Auflösung am TV …";
 if(answered){hideAll();show("waiting");return}
 const{data:q}=await supabase.from("questions").select("*").eq("id",r.question_id).single();
-const{data:options}=await supabase.from("question_options").select("*").eq("question_id",r.question_id).order("sort_order");
-if(round?.id!==r.id||answered)return;
+const{data:options}=q.answer_mode==="text"?{data:[]}:await supabase.from("question_options").select("id,option_text,sort_order").eq("question_id",r.question_id).order("sort_order");
+if(renderedKey!==key||answered)return;
 $("questionText").textContent=q.display_text;
 $("options").innerHTML="";
+show("options",q.answer_mode!=="text");show("textForm",q.answer_mode==="text");
+if(q.answer_mode==="text"){
+$("textAnswer").value="";$("textAnswer").disabled=false;$("textSubmit").disabled=false;
+$("textForm").onsubmit=async e=>{
+e.preventDefault();
+const text=$("textAnswer").value.trim();if(!text)return;
+$("textAnswer").disabled=true;$("textSubmit").disabled=true;$("answerError").textContent="";
+const{error}=await supabase.rpc("submit_text_answer",{p_round_id:r.id,p_text:text});
+if(!error||/bereits/.test(error.message)){answered=true;$("textAnswer").blur();hideAll();show("waiting");return}
+$("answerError").textContent=error.message;
+if(!/vorbei|abgelaufen/.test(error.message)){$("textAnswer").disabled=false;$("textSubmit").disabled=false}
+};
+}
 options.forEach((o,i)=>{
 const b=document.createElement("button");b.textContent=o.option_text;b.dataset.key="ABCDEFGH"[i]??"";
 b.onclick=async()=>{
@@ -109,6 +131,7 @@ if(!/vorbei|abgelaufen/.test(error.message))$("options").querySelectorAll("butto
 $("options").appendChild(b);
 });
 hideAll();show("question");
+if(q.answer_mode==="text")setTimeout(()=>$("textAnswer").focus(),50);
 }
 
 function setPaused(on){
@@ -122,15 +145,15 @@ controlChannel?.send({type:"broadcast",event:"control",payload:{action:paused?"p
 
 async function showResult(r){
 const p=await getPlayer();
-const{data:options}=await supabase.from("question_options").select("*").eq("question_id",r.question_id);
-const correct=options.find(o=>o.is_correct);
-let mine=null;
-if(p){const{data}=await supabase.from("player_answers").select("option_id").eq("round_id",r.id).eq("player_id",p.id).maybeSingle();mine=data}
-const ok=mine&&correct&&mine.option_id===correct.id;
-$("resultText").textContent=!mine?"Keine Antwort abgegeben.":ok?"✓ Richtig!":"✗ Leider falsch.";
-$("resultText").className=!mine?"":ok?"richtig":"falsch";
-$("result").className="card state "+(!mine?"":ok?"ok":"bad");
-$("solution").textContent="Richtige Antwort: "+(correct?.option_text??"–");
+const{data:res,error}=await supabase.rpc("round_results",{p_round_id:r.id});
+if(error){$("resultText").textContent="Auflösung siehe TV";hideAll();show("result");return}
+const mine=(res.answers||[]).filter(a=>a.player_id===p?.id);
+const ok=mine.some(a=>a.is_correct);
+const pts=mine.reduce((n,a)=>n+(a.points||0),0);
+$("resultText").textContent=!mine.length?"Keine Antwort abgegeben.":ok?`✓ Richtig! +${pts}`:"✗ Leider falsch.";
+$("resultText").className=!mine.length?"":ok?"richtig":"falsch";
+$("result").className="card state "+(!mine.length?"":ok?"ok":"bad");
+$("solution").textContent="Richtige Antwort: "+(res.solution??"–");
 hideAll();show("result");
 }
 

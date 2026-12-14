@@ -27,6 +27,17 @@ async function newPage(label) {
 }
 
 function check(cond, msg) { if (!cond) throw new Error(msg); console.log('✓ ' + msg); }
+
+// Antwortet je nach Fragetyp: Freitext tippen oder erste Option antippen
+async function answer(page, text = 'Testantwort') {
+  if (await page.locator('#textForm').isVisible()) {
+    await page.locator('#textAnswer').fill(text);
+    await page.locator('#textSubmit').click();
+    return 'text';
+  }
+  await page.locator('#options button').first().click();
+  return 'choice';
+}
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 try {
@@ -80,9 +91,9 @@ try {
   check(afterResume < pausedAt && afterResume > pausedAt - 5, `Weiter macht bei der Restzeit weiter (${afterResume} s), kein Reset auf 40`);
 
   // Frage 1: nur Anna antwortet, Host löst auf
-  await anna.locator('#options button').first().click();
+  const mode1 = await answer(anna);
   await anna.locator('#waiting').waitFor({ state: 'visible', timeout: 15000 });
-  check(true, 'Anna hat geantwortet (submit_answer)');
+  check(true, `Anna hat geantwortet (${mode1 === 'text' ? 'Freitext' : 'Multiple Choice'})`);
   await host.getByRole('button', { name: 'Auflösen' }).click();
   await host.locator('#reveal').waitFor({ state: 'visible', timeout: 15000 });
   await ben.locator('#result').waitFor({ state: 'visible', timeout: 15000 });
@@ -99,14 +110,27 @@ try {
   // Frage 2 und 3: beide antworten, automatische Auflösung und Weiter
   for (let n = 2; n <= total; n++) {
     await host.locator('#questionNumber', { hasText: String(n) }).waitFor({ timeout: 30000 });
-    for (const p of [anna, ben]) {
-      await p.locator('#question').waitFor({ state: 'visible', timeout: 30000 });
-      await p.locator('#options button').first().click();
-      await p.locator('#waiting').waitFor({ state: 'visible', timeout: 15000 });
-    }
+    for (const p of [anna, ben]) await p.locator('#question').waitFor({ state: 'visible', timeout: 30000 });
+    await sleep(1500);
     // Musikfragen: Player nur am TV, nichts auf den Handys
     const hostMedia = await host.locator('#media audio, #media iframe').count();
     const phoneMedia = (await anna.locator('audio, iframe').count()) + (await ben.locator('audio, iframe').count());
+    // Stufen-Fragen: pro Stufe antworten, bis der Host auflöst
+    let modes = new Set(), steps = 0;
+    while (!(await host.locator('#reveal').isVisible())) {
+      let answered = false;
+      for (const p of [anna, ben]) {
+        if (await p.locator('#question').isVisible() && !(await p.locator('#waiting').isVisible())) {
+          modes.add(await answer(p, 'falsch geraten'));
+          await p.locator('#waiting').waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
+          answered = true;
+        }
+      }
+      if (answered) steps++;
+      if (steps > 6) throw new Error(`Frage ${n}: Host löst nicht auf`);
+      await sleep(1000);
+    }
+    console.log(`  Frage ${n}: Antwortart ${[...modes].join('/')}, ${steps} Runde(n) getippt, Stufe am TV: ${await host.locator('#stepInfo').innerText().catch(() => '')}`);
     const questionText = await host.locator('#questionText').innerText();
     console.log(`  Frage ${n}: "${questionText}" – Medien am TV: ${hostMedia}, auf Handys: ${phoneMedia}`);
     check(phoneMedia === 0, `Frage ${n}: kein Audio/Video auf den Handys`);
