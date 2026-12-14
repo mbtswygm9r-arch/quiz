@@ -75,19 +75,26 @@ const{data}=await supabase.from("players").select("id").eq("lobby_id",lobbyId).e
 return data;
 }
 
+// Realtime kann load() mehrfach kurz hintereinander auslösen: nur der jüngste Aufruf darf rendern,
+// und eine Frage wird pro Runde nur einmal aufgebaut (sonst verschwindet z. B. "Antwort gespeichert").
+let loadSeq=0,renderedRoundId=null;
 async function load(){
 if(!lobbyId)return;
+const my=++loadSeq;
 const{data:r}=await supabase.from("rounds").select("*").eq("lobby_id",lobbyId).eq("status","active").order("started_at",{ascending:false}).limit(1).maybeSingle();
+if(my!==loadSeq)return;
 if(!r){hideAll();$("loading").textContent="Warte auf Host …";show("loading");return}
 if(round?.id!==r.id){answered=false;$("answerError").textContent="";if(paused)setPaused(false)}
 const sameRound=round?.id===r.id;
 round=r;
 if(r.revealed_at)return showResult(r);
-if(sameRound&&!$("question").classList.contains("hidden"))return;
+if(sameRound&&renderedRoundId===r.id)return;
+renderedRoundId=r.id;
 if(!answered){const p=await getPlayer();if(p){const{data:mine}=await supabase.from("player_answers").select("id").eq("round_id",r.id).eq("player_id",p.id).maybeSingle();if(mine)answered=true}}
 if(answered){hideAll();show("waiting");return}
 const{data:q}=await supabase.from("questions").select("*").eq("id",r.question_id).single();
 const{data:options}=await supabase.from("question_options").select("*").eq("question_id",r.question_id).order("sort_order");
+if(round?.id!==r.id||answered)return;
 $("questionText").textContent=q.display_text;
 $("options").innerHTML="";
 options.forEach((o,i)=>{
