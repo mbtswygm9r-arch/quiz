@@ -39,6 +39,23 @@
 <h2>Spieler <span id="playerCount">0</span></h2>
 <p id="noPlayers" class="empty-hint">Noch niemand da. Handy raus, QR-Code scannen!</p>
 <ul id="players"></ul>
+<div class="settings">
+<div><label>Fragen</label><div class="choices" id="countChoices">
+<label><input type="radio" name="questionCount" value="5"><span>5</span></label>
+<label><input type="radio" name="questionCount" value="10" checked><span>10</span></label>
+<label><input type="radio" name="questionCount" value="15"><span>15</span></label>
+<label><input type="radio" name="questionCount" value="20"><span>20</span></label>
+<label><input type="radio" name="questionCount" value="all"><span>Alle</span></label>
+</div></div>
+<div><label>Zeit pro Frage</label><div class="choices">
+<label><input type="radio" name="timeLimit" value="20"><span>20 s</span></label>
+<label><input type="radio" name="timeLimit" value="30"><span>30 s</span></label>
+<label><input type="radio" name="timeLimit" value="40" checked><span>40 s</span></label>
+<label><input type="radio" name="timeLimit" value="60"><span>60 s</span></label>
+<label><input type="radio" name="timeLimit" value="90"><span>90 s</span></label>
+</div></div>
+</div>
+<p id="questionPool" class="muted"></p>
 <button id="startQuiz" disabled>Quiz starten</button>
 </div>
 </section>
@@ -332,9 +349,31 @@ if(payload.action==="resume")resumeGame(false);
 }
 
 $("createLobby").onclick=createLobby;
+// Fragenanzahl und Zeit: letzte Wahl merken, Pool-Größe anzeigen
+const radio=(name,val)=>document.querySelector(`input[name=${name}][value="${val}"]`);
+const picked=name=>document.querySelector(`input[name=${name}]:checked`)?.value;
+for(const[name,key]of[["questionCount","quiz_question_count"],["timeLimit","quiz_time_limit"]]){
+const v=localStorage.getItem(key);if(v&&radio(name,v))radio(name,v).checked=true;
+document.querySelectorAll(`input[name=${name}]`).forEach(i=>i.addEventListener("change",()=>localStorage.setItem(key,i.value)));
+}
+let poolSize=null;
+async function loadPool(){
+const{count}=await supabase.from("questions").select("id",{count:"exact",head:true});
+if(count==null)return;
+poolSize=count;
+document.querySelectorAll("input[name=questionCount]").forEach(i=>{const off=i.value!=="all"&&Number(i.value)>count;i.disabled=off;i.parentElement.classList.toggle("hidden",off)});
+if(picked("questionCount")==null||radio("questionCount",picked("questionCount")).disabled)radio("questionCount","all").checked=true;
+radio("questionCount","all").nextElementSibling.textContent=`Alle (${count})`;
+$("questionPool").textContent=`${count} Fragen in der Datenbank, zufällige Reihenfolge`;
+}
+$("createLobby").addEventListener("click",loadPool);
+if(new URLSearchParams(location.search).get("lobby"))loadPool();
 $("startQuiz").onclick=async()=>{
+const c=picked("questionCount");
+const n=c==="all"||c==null?(poolSize??100):Number(c);
+const t=Number(picked("timeLimit"))||40;
 $("startQuiz").disabled=true;
-const{data,error}=await supabase.rpc("start_lobby",{p_code:lobby.code});
+const{data,error}=await supabase.rpc("start_lobby",{p_code:lobby.code,p_question_count:n,p_time_limit_s:t});
 if(error){setStatus("Fehler: "+error.message,"error");$("startQuiz").disabled=false;return}
 lobby=data;
 const{data:r}=await supabase.from("rounds").select("started_at").eq("lobby_id",lobby.id).eq("status","active").maybeSingle();

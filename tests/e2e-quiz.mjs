@@ -1,7 +1,7 @@
 // E2E-Test gegen die veröffentlichte Seite (GitHub Pages + Live-Supabase).
-// Ablauf: Host erstellt Lobby, 2 Spieler treten bei, 3 Fragen werden gespielt.
+// Ablauf: Host erstellt Lobby, wählt 5 Fragen/40 s, 2 Spieler treten bei, alle Fragen werden gespielt.
 // Geprüft: Antwort über submit_answer, keine Doppelantwort, Pause behält
-// Restzeit, Auflösung bleibt stehen, "Keine Antwort", Ende nach 3 Fragen,
+// Restzeit, Auflösung bleibt stehen, "Keine Antwort", Ende nach N Fragen,
 // Host-Reload stellt das Spiel wieder her.
 import { chromium } from '@playwright/test';
 
@@ -51,9 +51,16 @@ try {
   await host.locator('#players li').nth(1).waitFor({ timeout: 20000 });
   check((await host.locator('#players b').count()) === 0, 'Spielername wird als Text angezeigt (kein HTML)');
 
+  // Etappe 3: 5 Fragen (oder alle, falls weniger), 40 s
+  await host.locator('#countChoices label:not(.hidden)').first().waitFor({ timeout: 20000 });
+  const five = host.locator('#countChoices input[value="5"]');
+  if (await five.isEnabled()) await host.locator('#countChoices label', { has: five }).click();
+  else await host.locator('#countChoices label', { hasText: 'Alle' }).click();
+  await host.locator('label', { hasText: '40 s' }).click();
   await host.getByRole('button', { name: 'Quiz starten' }).click();
   await host.locator('#quiz').waitFor({ state: 'visible', timeout: 20000 });
-  check((await host.locator('#questionTotal').innerText()).trim() === '3', 'Anzeige „Frage 1/3“');
+  const total = Number((await host.locator('#questionTotal').innerText()).trim());
+  check(total >= 3 && total <= 5, `Anzeige „Frage 1/${total}“`);
 
   for (const p of [anna, ben]) {
     await p.waitForURL(/session-v2\.html/, { timeout: 30000 });
@@ -90,7 +97,7 @@ try {
   check((await host.locator('#questionNumber').innerText()).trim() === '1', 'Host-Reload stellt Frage 1 wieder her');
 
   // Frage 2 und 3: beide antworten, automatische Auflösung und Weiter
-  for (const n of [2, 3]) {
+  for (let n = 2; n <= total; n++) {
     await host.locator('#questionNumber', { hasText: String(n) }).waitFor({ timeout: 30000 });
     for (const p of [anna, ben]) {
       await p.locator('#question').waitFor({ state: 'visible', timeout: 30000 });
@@ -108,7 +115,7 @@ try {
   }
 
   await host.locator('#end').waitFor({ state: 'visible', timeout: 30000 });
-  check(true, 'Quiz endet nach 3 Fragen');
+  check(true, `Quiz endet nach ${total} Fragen`);
   await anna.locator('#finished').waitFor({ state: 'visible', timeout: 20000 });
 
   if (errors.length) throw new Error('Browserfehler:\n' + errors.join('\n'));
