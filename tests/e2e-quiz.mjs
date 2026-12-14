@@ -104,6 +104,13 @@ try {
   await sleep(2000);
   check(await host.locator('#reveal').isVisible(), 'Auflösung bleibt nach dem Realtime-Update stehen');
 
+  // Host korrigiert Annas Bewertung per Klick
+  await host.locator('#answers button.antwort').first().click();
+  await host.locator('#answers .antwort.korrigiert').waitFor({ timeout: 15000 });
+  check((await host.locator('#nextIn').innerText()).includes('Korrigiert'), 'Host-Korrektur per Klick, automatisches Weiter stoppt');
+  await anna.locator('#result .stand').filter({ hasText: 'Punkte' }).waitFor({ timeout: 15000 });
+  check(true, `Handy zeigt Stand: ${await anna.locator('#result .stand').innerText()}`);
+
   // Host-Reload während der Auflösung
   await host.reload();
   await host.locator('#quiz').waitFor({ state: 'visible', timeout: 20000 });

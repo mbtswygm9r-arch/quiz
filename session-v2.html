@@ -39,10 +39,12 @@
 <div id="result" class="card state hidden">
 <p id="resultText"></p>
 <div id="solution" class="loesung"></div>
+<p class="stand"></p>
 </div>
 <div id="finished" class="card state hidden">
 <div class="icon">🏆</div>
 <h2>Quiz beendet</h2>
+<p class="stand"></p>
 <p class="lead">Schau auf den TV, da steht der Sieger.</p>
 </div>
 </main>
@@ -93,7 +95,7 @@ if(!r){
 const{data:l}=await supabase.from("lobbies").select("status").eq("id",lobbyId).single();
 if(my!==loadSeq)return;
 hideAll();
-if(l?.status==="finished"){show("finished");return}
+if(l?.status==="finished"){show("finished");zeigeStand();return}
 $("loading").textContent="Warte auf Host …";show("loading");return}
 const key=r.id+":"+(r.step||1);
 if(round?.id!==r.id&&paused)setPaused(false);
@@ -161,17 +163,29 @@ $("resultText").className=!mine.length?"":ok?"richtig":"falsch";
 $("result").className="card state "+(!mine.length?"":ok?"ok":"bad");
 $("solution").textContent="Richtige Antwort: "+(res.solution??"–");
 hideAll();show("result");
+zeigeStand();
+}
+
+// Eigener Punktestand und Platz (gleiche Punkte = gleicher Platz)
+async function zeigeStand(){
+const p=await getPlayer();if(!p)return;
+const{data:players}=await supabase.from("players").select("id,score").eq("lobby_id",lobbyId);
+const me=players?.find(x=>x.id===p.id);if(!me)return;
+const platz=1+players.filter(x=>x.score>me.score).length;
+document.querySelectorAll(".stand").forEach(e=>e.textContent=`Du hast ${me.score} Punkte · Platz ${platz} von ${players.length}`);
 }
 
 async function init(){
 await login();await getLobby();await load();
 supabase.channel("rounds-"+lobbyId).on("postgres_changes",{event:"*",schema:"public",table:"rounds",filter:`lobby_id=eq.${lobbyId}`},load).subscribe();
-supabase.channel("lobby-"+lobbyId).on("postgres_changes",{event:"UPDATE",schema:"public",table:"lobbies",filter:`id=eq.${lobbyId}`},p=>{if(p.new.status==="finished"){hideAll();show("finished")}}).subscribe();
+supabase.channel("lobby-"+lobbyId).on("postgres_changes",{event:"UPDATE",schema:"public",table:"lobbies",filter:`id=eq.${lobbyId}`},p=>{if(p.new.status==="finished"){hideAll();show("finished");zeigeStand()}}).subscribe();
 controlChannel=supabase.channel("control-"+lobbyId);
 controlChannel.on("broadcast",{event:"control"},({payload})=>{
 if(payload.action==="time")setCountdown(payload.remaining);
 if(payload.action==="pause")setPaused(true);
 if(payload.action==="resume")setPaused(false);
+// Host hat eine Bewertung korrigiert
+if(payload.action==="rescored"&&round?.revealed_at)showResult(round);
 }).subscribe();
 ["pauseButton","pauseButtonWaiting"].forEach(id=>$(id)?.addEventListener("click",togglePause));
 }
