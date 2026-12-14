@@ -3,80 +3,83 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Quiz – Fragen-Backoffice</title>
+<meta name="theme-color" content="#0b0b10">
+<title>Deutschrap-Quiz – Fragen-Backoffice</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<style>
-body{max-width:900px;margin:40px auto;padding:0 20px;font-family:Arial,sans-serif;color:#172033}
-button{padding:10px 14px;border:0;border-radius:8px;background:#2563eb;color:#fff;font:inherit;font-weight:bold;cursor:pointer}
-button:disabled{opacity:.5;cursor:not-allowed}
-.box{margin-top:20px;padding:16px;border:1px solid #d9dee8;border-radius:12px}
-.hidden{display:none}
-input,select{width:100%;padding:10px;margin:6px 0;border:1px solid #d9dee8;border-radius:8px;font:inherit}
-.frage{padding:12px;border-bottom:1px solid #d9dee8}
-.frage:last-child{border-bottom:0}
-.optionen{margin:8px 0 0 0}
-.klein{font-size:.9rem;color:#5b6472}
-.error{color:#b42318}.success{color:#15803d}
-</style>
+<link rel="stylesheet" href="assets/style.css">
 </head>
-<body>
+<body class="admin">
+<div class="shell">
+<header>
+<div class="brand"><span class="mark">?!</span><span>Deutschrap<span class="accent">-Quiz</span></span></div>
+<nav><a href="host.html">Zum TV-Screen →</a></nav>
+</header>
 <h1>Fragen-Backoffice</h1>
-<p>Verwalte Fragen und Antwortoptionen für das Quiz.</p>
-<p><a href="host.html">Zurück zum Host</a></p>
+<p class="muted">Verwalte Fragen und Antwortoptionen für das Quiz.</p>
 
-<section id="loginBox" class="box hidden">
+<section id="loginBox" class="card hidden">
 <h2>Anmelden</h2>
 <form id="loginForm">
-<label>E-Mail</label>
+<label for="email">E-Mail</label>
 <input id="email" type="email" autocomplete="username" required>
-<label>Passwort</label>
+<label for="password">Passwort</label>
 <input id="password" type="password" autocomplete="current-password" required>
 <button type="submit">Anmelden</button>
-<button type="button" id="magicLink">Login-Link per Mail</button>
+<button type="button" id="magicLink" class="ghost">Login-Link per Mail</button>
 </form>
-<p class="klein">Noch kein Passwort? Login-Link anfordern, danach kannst du hier ein Passwort setzen.</p>
+<p class="klein" style="margin-top:14px">Noch kein Passwort? Login-Link anfordern, danach kannst du hier ein Passwort setzen.</p>
 <p id="loginMeldung"></p>
 </section>
 
 <div id="adminBereich" class="hidden">
-<p class="klein">Angemeldet als <span id="userEmail"></span> · <button id="logout">Abmelden</button></p>
-<details class="box"><summary>Passwort setzen oder ändern</summary>
+<p class="userline">Angemeldet als <span id="userEmail"></span> <button id="logout" class="ghost small">Abmelden</button></p>
+<details class="card"><summary>Passwort setzen oder ändern</summary>
 <form id="pwForm"><input id="newPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Neues Passwort (mind. 8 Zeichen)" required><button type="submit">Speichern</button></form>
 <p id="pwMeldung"></p>
 </details>
-<section class="box">
+<section class="card">
 <h2 id="formTitle">Neue Frage</h2>
-<label>Fragetext</label>
+<label for="frageText">Fragetext</label>
 <input id="frageText" placeholder="Frage eingeben">
-<label>Typ</label>
+<div class="grid2">
+<div>
+<label for="quizType">Typ</label>
 <select id="quizType">
 <option value="multiple_choice">Multiple Choice</option>
 <option value="music">Musik erraten</option>
 </select>
+</div>
 <div id="musicFelder" class="hidden">
-<label>Quelle</label>
+<label for="mediaType">Quelle</label>
 <select id="mediaType">
 <option value="apple">Apple Music / iTunes</option>
 <option value="youtube">YouTube</option>
 </select>
-<label>Link oder Preview-URL</label>
+</div>
+</div>
+<div id="musicUrlFeld" class="hidden">
+<label for="mediaUrl">Link oder Preview-URL</label>
 <input id="mediaUrl" placeholder="Apple-Preview oder YouTube-Link">
 </div>
+<label>Antworten (richtige markieren)</label>
 <div id="optionen">
 <div><input class="option" placeholder="Antwort 1"><label><input type="radio" name="richtig" value="0" checked> Richtig</label></div>
 <div><input class="option" placeholder="Antwort 2"><label><input type="radio" name="richtig" value="1"> Richtig</label></div>
 <div><input class="option" placeholder="Antwort 3"><label><input type="radio" name="richtig" value="2"> Richtig</label></div>
 <div><input class="option" placeholder="Antwort 4"><label><input type="radio" name="richtig" value="3"> Richtig</label></div>
 </div>
+<div class="actions">
 <button id="speichern">Speichern</button>
-<button id="abbrechen" class="hidden">Abbrechen</button>
-<p id="meldung"></p>
+<button id="abbrechen" class="ghost hidden">Abbrechen</button>
+</div>
+<p id="meldung" style="margin-top:12px"></p>
 </section>
 
-<section class="box">
+<section class="card">
 <h2>Fragen</h2>
 <div id="liste"></div>
 </section>
+</div>
 </div>
 
 <script type="module">
@@ -87,7 +90,7 @@ const $=id=>document.getElementById(id);
 let bearbeiteId=null;
 
 function meldung(t,cls=""){const m=$("meldung");m.textContent=t;m.className=cls}
-function toggleMusic(){$("musicFelder").classList.toggle("hidden",$("quizType").value!=="music")}
+function toggleMusic(){const aus=$("quizType").value!=="music";$("musicFelder").classList.toggle("hidden",aus);$("musicUrlFeld").classList.toggle("hidden",aus)}
 
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n}
 
@@ -138,13 +141,14 @@ if(!data.length){liste.appendChild(el("p",null,"Noch keine Fragen."));return}
 for(const f of data){
 const box=el("div","frage");
 box.appendChild(el("strong",null,f.display_text));
-box.appendChild(el("div","klein",`Typ: ${f.quiz_type}${f.media_type?" · Quelle: "+f.media_type:""}`));
+box.appendChild(el("div",null));
+box.appendChild(el("span","tag"+(f.quiz_type==="music"?" music":""),f.quiz_type==="music"?`Musik · ${f.media_type||"?"}`:f.quiz_type==="multiple_choice"?"Multiple Choice":f.quiz_type));
 const opts=el("div","optionen");
-[...f.question_options].sort((a,b)=>a.sort_order-b.sort_order).forEach(o=>opts.appendChild(el("div","klein",`${o.is_correct?"✓":"•"} ${o.option_text}`)));
+[...f.question_options].sort((a,b)=>a.sort_order-b.sort_order).forEach(o=>opts.appendChild(el("div","klein"+(o.is_correct?" korrekt":""),`${o.is_correct?"✓":"•"} ${o.option_text}`)));
 box.appendChild(opts);
-const b1=el("button",null,"Bearbeiten");b1.onclick=()=>window.bearbeite(f.id);
-const b2=el("button",null,"Löschen");b2.onclick=()=>window.loesche(f.id);
-box.append(b1," ",b2);
+const b1=el("button","ghost small","Bearbeiten");b1.onclick=()=>window.bearbeite(f.id);
+const b2=el("button","danger small","Löschen");b2.onclick=()=>window.loesche(f.id);
+const act=el("div","actions");act.append(b1,b2);box.append(act);
 liste.appendChild(box);
 }
 }
@@ -166,6 +170,7 @@ const richtig=f.question_options.findIndex(o=>o.is_correct);
 const radios=[...document.querySelectorAll('input[name=richtig]')];
 radios.forEach(r=>r.checked=Number(r.value)===richtig);
 $("abbrechen").classList.remove("hidden");
+$("formTitle").scrollIntoView({behavior:"smooth",block:"start"});
 }
 
 window.loesche=async id=>{

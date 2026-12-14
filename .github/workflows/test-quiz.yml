@@ -2,6 +2,11 @@ name: Quiz E2E Test
 
 on:
   workflow_dispatch:
+    inputs:
+      lokal:
+        description: 'Code dieses Branches lokal ausliefern statt GitHub Pages testen'
+        type: boolean
+        default: false
 
 jobs:
   e2e:
@@ -20,6 +25,12 @@ jobs:
           npm init -y
           npm install @playwright/test
           npx playwright install --with-deps chromium
+
+      - name: Branch lokal ausliefern
+        if: ${{ inputs.lokal }}
+        run: |
+          python3 -m http.server 8000 >/dev/null 2>&1 &
+          echo "QUIZ_BASE=http://localhost:8000" >> "$GITHUB_ENV"
 
       - name: Run E2E test
         run: node tests/e2e-quiz.mjs
