@@ -88,7 +88,13 @@ if(!lobbyId)return;
 const my=++loadSeq;
 const{data:r}=await supabase.from("rounds").select("*").eq("lobby_id",lobbyId).eq("status","active").order("started_at",{ascending:false}).limit(1).maybeSingle();
 if(my!==loadSeq)return;
-if(!r){hideAll();$("loading").textContent="Warte auf Host …";show("loading");return}
+if(!r){
+// keine aktive Runde: Quiz vorbei oder noch nicht gestartet (Realtime-Reihenfolge ist nicht garantiert)
+const{data:l}=await supabase.from("lobbies").select("status").eq("id",lobbyId).single();
+if(my!==loadSeq)return;
+hideAll();
+if(l?.status==="finished"){show("finished");return}
+$("loading").textContent="Warte auf Host …";show("loading");return}
 const key=r.id+":"+(r.step||1);
 if(round?.id!==r.id&&paused)setPaused(false);
 round=r;
