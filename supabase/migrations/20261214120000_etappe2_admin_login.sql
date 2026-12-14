@@ -5,9 +5,8 @@
 -- public.admins steht. Anonyme Nutzer (Host, Spieler) dürfen weiterhin alles
 -- lesen, aber nichts mehr ändern.
 --
--- Vor dem Anwenden: Flos Admin-Konto im Supabase-Dashboard anlegen
--- (Authentication > Users > Add user, "Auto Confirm User" an) und unten die
--- E-Mail-Adresse eintragen.
+-- Flos Konto entsteht beim ersten Login-Link (admin.html, "Login-Link per Mail");
+-- danach lässt sich dort ein Passwort setzen. Admin-Adresse steht unten.
 
 create table if not exists public.admins (
   email text primary key check (email = lower(email)),
@@ -54,5 +53,5 @@ create policy "Nur Admins schreiben Medien" on public.question_media
   for all to authenticated using (public.is_admin()) with check (public.is_admin());
 
 -- Flos Admin-Adresse (kleingeschrieben)
-insert into public.admins (email) values ('__FLO_EMAIL__')
+insert into public.admins (email) values ('floschndr@gmail.com')
 on conflict do nothing;

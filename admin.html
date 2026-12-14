@@ -32,12 +32,18 @@ input,select{width:100%;padding:10px;margin:6px 0;border:1px solid #d9dee8;borde
 <label>Passwort</label>
 <input id="password" type="password" autocomplete="current-password" required>
 <button type="submit">Anmelden</button>
+<button type="button" id="magicLink">Login-Link per Mail</button>
 </form>
+<p class="klein">Noch kein Passwort? Login-Link anfordern, danach kannst du hier ein Passwort setzen.</p>
 <p id="loginMeldung"></p>
 </section>
 
 <div id="adminBereich" class="hidden">
 <p class="klein">Angemeldet als <span id="userEmail"></span> · <button id="logout">Abmelden</button></p>
+<details class="box"><summary>Passwort setzen oder ändern</summary>
+<form id="pwForm"><input id="newPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Neues Passwort (mind. 8 Zeichen)" required><button type="submit">Speichern</button></form>
+<p id="pwMeldung"></p>
+</details>
 <section class="box">
 <h2 id="formTitle">Neue Frage</h2>
 <label>Fragetext</label>
@@ -107,6 +113,21 @@ if(error){$("loginMeldung").textContent="Anmeldung fehlgeschlagen: "+error.messa
 $("password").value="";$("loginMeldung").textContent="";
 pruefeLogin();
 };
+$("magicLink").onclick=async()=>{
+const email=$("email").value.trim();
+if(!email){$("loginMeldung").textContent="Bitte E-Mail eingeben.";$("loginMeldung").className="error";return}
+const redirect=new URL("admin.html",location.href);redirect.search="";redirect.hash="";
+const{error}=await supabase.auth.signInWithOtp({email,options:{emailRedirectTo:redirect.toString()}});
+$("loginMeldung").textContent=error?"Fehler: "+error.message:"Link verschickt. Bitte Mail öffnen und den Link in diesem Browser anklicken.";
+$("loginMeldung").className=error?"error":"success";
+};
+$("pwForm").onsubmit=async e=>{
+e.preventDefault();
+const{error}=await supabase.auth.updateUser({password:$("newPassword").value});
+$("newPassword").value="";
+$("pwMeldung").textContent=error?"Fehler: "+error.message:"Passwort gespeichert.";$("pwMeldung").className=error?"error":"success";
+};
+supabase.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_IN")setTimeout(pruefeLogin,0)});
 $("logout").onclick=async()=>{await supabase.auth.signOut();pruefeLogin()};
 
 async function ladeFragen(){
