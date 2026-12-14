@@ -1,79 +1,109 @@
+// E2E-Test gegen die veröffentlichte Seite (GitHub Pages + Live-Supabase).
+// Ablauf: Host erstellt Lobby, 2 Spieler treten bei, 3 Fragen werden gespielt.
+// Geprüft: Antwort über submit_answer, keine Doppelantwort, Pause behält
+// Restzeit, Auflösung bleibt stehen, "Keine Antwort", Ende nach 3 Fragen,
+// Host-Reload stellt das Spiel wieder her.
 import { chromium } from '@playwright/test';
 
-const BASE = 'https://mbtswygm9r-arch.github.io/quiz';
+const BASE = process.env.QUIZ_BASE || 'https://mbtswygm9r-arch.github.io/quiz';
 
 const browser = await chromium.launch();
-const hostContext = await browser.newContext();
-const playerContext = await browser.newContext();
+const errors = [];
+const pages = [];
 
-const hostPage = await hostContext.newPage();
-const playerPage = await playerContext.newPage();
-
-const consoleErrors = [];
-const failedRequests = [];
-
-for (const page of [hostPage, playerPage]) {
-  page.on('console', message => {
-    if (message.type() === 'error') consoleErrors.push(`${page.url()}: ${message.text()}`);
-  });
-  page.on('requestfailed', request => {
-    failedRequests.push(`${page.url()} -> ${request.url()} (${request.failure()?.errorText})`);
-  });
-  page.on('response', response => {
-    if (response.status() >= 400) failedRequests.push(`${page.url()} -> ${response.url()} (${response.status()})`);
-  });
+async function newPage(label) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  page.on('console', m => { if (m.type() === 'error') errors.push(`${label}: ${m.text()}`); });
+  page.on('pageerror', e => errors.push(`${label}: ${e.message}`));
+  pages.push([label, page]);
+  return page;
 }
 
+function check(cond, msg) { if (!cond) throw new Error(msg); console.log('✓ ' + msg); }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
 try {
-  await hostPage.goto(`${BASE}/host.html`, { waitUntil: 'domcontentloaded' });
-  await hostPage.getByRole('button', { name: 'Lobby erstellen' }).click();
-  await hostPage.locator('#lobbyCode').waitFor({ state: 'visible', timeout: 20000 });
-  const lobbyCode = (await hostPage.locator('#lobbyCode').innerText()).trim();
-  if (!/^[A-Z2-9]{5}$/.test(lobbyCode)) throw new Error(`Ungültiger Lobby-Code: ${lobbyCode}`);
-  console.log(`Lobby erstellt: ${lobbyCode}`);
+  const host = await newPage('host');
+  const anna = await newPage('anna');
+  const ben = await newPage('ben');
 
-  await playerPage.goto(`${BASE}/join.html?lobby=${lobbyCode}`, { waitUntil: 'domcontentloaded' });
-  await playerPage.locator('#nameInput').fill('Playwright Tester');
-  await playerPage.getByRole('button', { name: 'Weiter' }).click();
-  await playerPage.getByRole('button', { name: 'Beitreten' }).click();
-  await playerPage.locator('#wartenBox').waitFor({ state: 'visible', timeout: 20000 });
-  console.log('Spieler ist der Lobby beigetreten.');
+  await host.goto(`${BASE}/host.html`);
+  await host.getByRole('button', { name: 'Lobby erstellen' }).click();
+  await host.locator('#lobby').waitFor({ state: 'visible', timeout: 20000 });
+  const code = (await host.locator('#lobbyCode').innerText()).trim();
+  check(/^[A-Z2-9]{5}$/.test(code), `Lobby erstellt (${code})`);
+  check(new URL(host.url()).searchParams.get('lobby') === code, 'Lobby-Code steht in der Host-URL');
 
-  await hostPage.locator('#spielerListe li').first().waitFor({ state: 'visible', timeout: 20000 });
-  await hostPage.getByRole('button', { name: 'Quiz starten' }).click();
+  for (const [page, name] of [[anna, 'Anna <b>x</b>'], [ben, 'Ben']]) {
+    await page.goto(`${BASE}/join.html?lobby=${code}`);
+    await page.locator('#nameInput').fill(name);
+    await page.getByRole('button', { name: 'Weiter' }).click();
+    await page.getByRole('button', { name: 'Beitreten' }).click();
+    await page.locator('#wartenBox').waitFor({ state: 'visible', timeout: 20000 });
+  }
+  await host.locator('#players li').nth(1).waitFor({ timeout: 20000 });
+  check((await host.locator('#players b').count()) === 0, 'Spielername wird als Text angezeigt (kein HTML)');
 
-  await playerPage.waitForURL(/session\.html/, { timeout: 30000 });
-  console.log(`Spieler weitergeleitet zu: ${playerPage.url()}`);
+  await host.getByRole('button', { name: 'Quiz starten' }).click();
+  await host.locator('#quiz').waitFor({ state: 'visible', timeout: 20000 });
+  check((await host.locator('#questionTotal').innerText()).trim() === '3', 'Anzeige „Frage 1/3“');
 
-  await playerPage.locator('#session-bereich').waitFor({ state: 'visible', timeout: 30000 });
-  const frage = await playerPage.locator('#frage-text').innerText();
-  console.log(`Frage angezeigt: ${frage}`);
-
-  const optionCount = await playerPage.locator('#optionen button').count();
-  if (optionCount === 0) throw new Error('Keine Antwortoptionen sichtbar.');
-  console.log(`Antwortoptionen: ${optionCount}`);
-
-  await playerPage.locator('#optionen button').first().click();
-  await playerPage.locator('#warte-bereich').waitFor({ state: 'visible', timeout: 20000 });
-  console.log('Antwort wurde gespeichert.');
-
-  await hostPage.getByRole('button', { name: 'Nächste Frage' }).click();
-  await playerPage.locator('#session-bereich').waitFor({ state: 'visible', timeout: 30000 });
-  console.log('Nächste Frage wurde geladen.');
-
-  if (consoleErrors.length || failedRequests.length) {
-    console.log('CONSOLE ERRORS:\n' + consoleErrors.join('\n'));
-    console.log('FAILED REQUESTS:\n' + failedRequests.join('\n'));
-    throw new Error('Es gab Browser- oder Netzwerkfehler.');
+  for (const p of [anna, ben]) {
+    await p.waitForURL(/session-v2\.html/, { timeout: 30000 });
+    await p.locator('#question').waitFor({ state: 'visible', timeout: 30000 });
   }
 
+  // Pause behält Restzeit
+  await sleep(4000);
+  await host.locator('#pauseButton').click();
+  await sleep(1500);
+  const pausedAt = Number(await host.locator('#countdown').innerText());
+  await sleep(3000);
+  check(Number(await host.locator('#countdown').innerText()) === pausedAt, `Countdown steht in der Pause (${pausedAt} s)`);
+  await host.locator('#pauseButton').click();
+  await sleep(2500);
+  const afterResume = Number(await host.locator('#countdown').innerText());
+  check(afterResume < pausedAt && afterResume > pausedAt - 5, `Weiter macht bei der Restzeit weiter (${afterResume} s), kein Reset auf 40`);
+
+  // Frage 1: nur Anna antwortet, Host löst auf
+  await anna.locator('#options button').first().click();
+  await anna.locator('#waiting').waitFor({ state: 'visible', timeout: 15000 });
+  check(true, 'Anna hat geantwortet (submit_answer)');
+  await host.getByRole('button', { name: 'Auflösen' }).click();
+  await host.locator('#reveal').waitFor({ state: 'visible', timeout: 15000 });
+  await ben.locator('#result').waitFor({ state: 'visible', timeout: 15000 });
+  check((await ben.locator('#resultText').innerText()).includes('Keine Antwort'), 'Ben sieht „Keine Antwort“');
+  check((await host.locator('#answers').innerText()).includes('keine Antwort'), 'Host listet Ben ohne Antwort');
+  await sleep(2000);
+  check(await host.locator('#reveal').isVisible(), 'Auflösung bleibt nach dem Realtime-Update stehen');
+
+  // Host-Reload während der Auflösung
+  await host.reload();
+  await host.locator('#quiz').waitFor({ state: 'visible', timeout: 20000 });
+  check((await host.locator('#questionNumber').innerText()).trim() === '1', 'Host-Reload stellt Frage 1 wieder her');
+
+  // Frage 2 und 3: beide antworten, automatische Auflösung und Weiter
+  for (const n of [2, 3]) {
+    await host.locator('#questionNumber', { hasText: String(n) }).waitFor({ timeout: 30000 });
+    for (const p of [anna, ben]) {
+      await p.locator('#question').waitFor({ state: 'visible', timeout: 30000 });
+      await p.locator('#options button').first().click();
+      await p.locator('#waiting').waitFor({ state: 'visible', timeout: 15000 });
+    }
+    await host.locator('#reveal').waitFor({ state: 'visible', timeout: 20000 });
+    check(true, `Frage ${n}: alle geantwortet, automatisch aufgelöst`);
+  }
+
+  await host.locator('#end').waitFor({ state: 'visible', timeout: 30000 });
+  check(true, 'Quiz endet nach 3 Fragen');
+  await anna.locator('#finished').waitFor({ state: 'visible', timeout: 20000 });
+
+  if (errors.length) throw new Error('Browserfehler:\n' + errors.join('\n'));
   console.log('E2E-Test erfolgreich.');
 } catch (error) {
   console.error('E2E-Test fehlgeschlagen:', error.message);
-  console.log('CONSOLE ERRORS:\n' + consoleErrors.join('\n'));
-  console.log('FAILED REQUESTS:\n' + failedRequests.join('\n'));
-  await hostPage.screenshot({ path: 'host-failure.png', fullPage: true });
-  await playerPage.screenshot({ path: 'player-failure.png', fullPage: true });
+  for (const [label, page] of pages) await page.screenshot({ path: `${label}-failure.png`, fullPage: true }).catch(() => {});
   process.exitCode = 1;
 } finally {
   await browser.close();

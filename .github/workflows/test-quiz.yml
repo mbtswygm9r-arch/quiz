@@ -29,7 +29,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: quiz-e2e-failure
-          path: |
-            host-failure.png
-            player-failure.png
+          path: '*-failure.png'
           if-no-files-found: ignore
