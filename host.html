@@ -239,6 +239,7 @@ setStatus("Quiz wiederhergestellt","success");
 
 async function loadPlayers(){
 if(!lobby)return;
+const stand=round?.id+":"+round?.step;
 const{data:players}=await supabase.from("players").select("*").eq("lobby_id",lobby.id).order("score",{ascending:false}).order("joined_at");
 if(!players)return;
 $("players").replaceChildren(...players.map(p=>{const li=el("li");li.append(avatar(p.display_name),el("span",null,p.display_name));return li}));
@@ -260,6 +261,8 @@ const{data:answers}=await supabase.from("player_answers").select("player_id").eq
 answered=new Set(answers?.map(a=>a.player_id));
 }
 $("playerStatus").replaceChildren(...players.map(p=>chip(p,round.revealed_at?null:answered.has(p.id)?"✓":"⏳")));
+// inzwischen läuft eine andere Frage oder Stufe: das Ergebnis gilt nicht mehr
+if(stand!==round.id+":"+round.step)return;
 $("revealButton").disabled=Boolean(round.revealed_at);
 if(!players.length||round.revealed_at||revealing||stepping)return;
 if(steps){
@@ -325,6 +328,8 @@ const tick=async()=>{
 remaining=calcRemaining();
 setCountdown(remaining);sendControl("time",{remaining});
 if(paused)return;
+// Antworten auch ohne Realtime-Ereignis bemerken (das Abo ist erst Sekunden nach dem Laden aktiv)
+if(remaining>0&&remaining%3===0)loadPlayers();
 if(remaining<=0&&!stepping){clearInterval(questionTimer);if(round&&!round.revealed_at&&!revealing){if(round.step_count>1&&round.step<round.step_count)await advanceStep();else await reveal()}}
 };
 tick();questionTimer=setInterval(tick,1000);
