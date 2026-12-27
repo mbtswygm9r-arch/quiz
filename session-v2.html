@@ -175,13 +175,18 @@ const platz=1+players.filter(x=>x.score>me.score).length;
 document.querySelectorAll(".stand").forEach(e=>e.textContent=`Du hast ${me.score} Punkte · Platz ${platz} von ${players.length}`);
 }
 
+let nachladen=false;
 async function init(){
 await login();await getLobby();await load();
 supabase.channel("rounds-"+lobbyId).on("postgres_changes",{event:"*",schema:"public",table:"rounds",filter:`lobby_id=eq.${lobbyId}`},load).subscribe();
 supabase.channel("lobby-"+lobbyId).on("postgres_changes",{event:"UPDATE",schema:"public",table:"lobbies",filter:`id=eq.${lobbyId}`},p=>{if(p.new.status==="finished"){hideAll();show("finished");zeigeStand()}}).subscribe();
 controlChannel=supabase.channel("control-"+lobbyId);
 controlChannel.on("broadcast",{event:"control"},({payload})=>{
-if(payload.action==="time")setCountdown(payload.remaining);
+if(payload.action==="time"){
+setCountdown(payload.remaining);
+// Uhr läuft, aber keine Frage da: das Datenbank-Ereignis kam vor dem fertigen Abo
+if(!round&&!nachladen){nachladen=true;load().finally(()=>{nachladen=false})}
+}
 if(payload.action==="pause")setPaused(true);
 if(payload.action==="resume")setPaused(false);
 // Host hat eine Bewertung korrigiert
