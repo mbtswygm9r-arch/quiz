@@ -12,7 +12,7 @@
 <div class="shell">
   <header>
     <div class="brand"><span class="mark">?!</span><span>Deutschrap<span class="accent">-Quiz</span></span></div>
-    <span class="version">v5.1</span>
+    <span class="version">v5.2</span>
   </header>
   <main>
   <div id="nameBox" class="card">
@@ -52,7 +52,7 @@
     const joinBox = document.getElementById("joinBox");
     const wartenBox = document.getElementById("wartenBox");
     const wartenStatus = document.getElementById("wartenStatus");
-    const VERSION = "v5.1";
+    const VERSION = "v5.2";
     console.log(`[INIT][${VERSION}] Join-Skript geladen`);
     let aktuelleLobbyId = null;
     let aktuellerLobbyCode = null;
@@ -66,16 +66,27 @@
       if (error) { console.error(`[LOGIN][${VERSION}] Fehler:`, error); throw error; }
       console.log(`[LOGIN][${VERSION}] Anonym angemeldet`);
     }
-    function nameEingeben() {
+    async function nameEingeben() {
+      if (nameButton.disabled) return;
       console.log(`[NAME][${VERSION}] Name eingeben geklickt`);
       const name = nameInput.value.trim();
       if (!name) { nameStatus.textContent = "Bitte Namen eingeben."; return; }
       localStorage.setItem("quiz_player_name", name);
+      const urlCode = new URLSearchParams(window.location.search).get("lobby");
+      if (urlCode) {
+        // Code kommt aus Link/QR: direkt beitreten, die Code-Seite erscheint nur bei einem Fehler
+        console.log(`[INIT][${VERSION}] Code aus URL:`, urlCode);
+        codeInput.value = urlCode.toUpperCase();
+        nameButton.disabled = true;
+        nameButton.textContent = "Trete bei …";
+        const beigetreten = await lobbyBeitreten();
+        nameBox.style.display = "none";
+        if (!beigetreten) joinBox.style.display = "block";
+        return;
+      }
       nameBox.style.display = "none";
       joinBox.style.display = "block";
-      const urlCode = new URLSearchParams(window.location.search).get("lobby");
-      if (urlCode) { console.log(`[INIT][${VERSION}] Code aus URL:`, urlCode); codeInput.value = urlCode.toUpperCase(); }
-      if (!codeInput.value) codeInput.focus();
+      codeInput.focus();
     }
     async function lobbyBeitreten() {
       console.log(`[JOIN][${VERSION}] Beitreten gestartet`);
@@ -96,10 +107,12 @@
         wartenBox.style.display = "block";
         wartenStatus.textContent = `Lobby: ${code}`;
         abonniereLobby();
+        return true;
       } catch (error) {
         console.error(`[JOIN][${VERSION}] Fehler:`, error);
         joinStatus.textContent = `Fehler: ${error.message}`;
         joinButton.disabled = false;
+        return false;
       }
     }
     function abonniereLobby() {

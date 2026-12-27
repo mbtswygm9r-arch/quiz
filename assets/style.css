@@ -287,6 +287,7 @@ body.admin{font-size:16px}
 .admin .frage{padding:16px 18px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}
 .admin .frage strong{font-size:1.1rem}
 .admin .frage .tag{display:inline-block;margin:6px 0 4px;padding:2px 10px;border-radius:999px;background:var(--surface-2);font-size:.75rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.admin .frage .tag.fehlt{background:var(--hot);color:#fff}
 .admin .frage .tag.music{background:rgba(255,61,110,.15);color:var(--hot)}
 .admin .optionen{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;margin:8px 0 12px}
 .admin .klein{font-size:.9rem;color:var(--muted)}

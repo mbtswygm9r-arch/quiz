@@ -58,7 +58,7 @@ try {
     await page.goto(`${BASE}/join.html?lobby=${code}`);
     await page.locator('#nameInput').fill(name);
     await page.getByRole('button', { name: 'Weiter' }).click();
-    await page.getByRole('button', { name: 'Beitreten' }).click();
+    // Code steckt im Link: nach dem Namen geht es ohne Code-Seite direkt in die Lobby
     await page.locator('#wartenBox').waitFor({ state: 'visible', timeout: 20000 });
   }
   await host.locator('#players li').nth(1).waitFor({ timeout: 20000 });
@@ -145,6 +145,9 @@ try {
     check(phoneMedia === 0, `Frage ${n}: kein Audio/Video auf den Handys`);
     await host.locator('#reveal').waitFor({ state: 'visible', timeout: 20000 });
     check(true, `Frage ${n}: alle geantwortet, automatisch aufgelöst`);
+    const hinweis = n === total ? 'Endstand in' : 'Nächste Frage in';
+    await host.locator('#nextIn').filter({ hasText: hinweis }).waitFor({ timeout: 5000 });
+    check(true, `Frage ${n}: Hinweis „${hinweis} …“`);
   }
 
   await host.locator('#end').waitFor({ state: 'visible', timeout: 30000 });

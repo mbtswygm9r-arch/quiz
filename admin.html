@@ -218,6 +218,7 @@ box.appendChild(el("strong",null,f.display_text));
 box.appendChild(el("div",null));
 const musik=f.quiz_type==="music"||f.quiz_type==="music_steps";
 box.appendChild(el("span","tag"+(musik?" music":""),(TYP_NAME[f.quiz_type]||f.quiz_type)+(musik?` · ${f.media_type||"?"}`:"")));
+if(f.quiz_type==="image"&&!f.image_url&&!f.media_url)box.appendChild(el("span","tag fehlt","Bild fehlt"));
 box.appendChild(el("span","tag",f.answer_mode==="text"?"Freitext":"Multiple Choice"));
 const opts=el("div","optionen");
 if(f.answer_mode==="text")(f.answers.length?f.answers:["(keine richtige Antwort hinterlegt)"]).forEach(t=>opts.appendChild(el("div","klein korrekt","✓ "+t)));
