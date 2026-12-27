@@ -479,7 +479,7 @@ export async function sucheSongs(a, hole, max) {
     : { songs, ohne: fehlt, spaeter: [] };
 }
 
-// Datensätze für questions und question_answers (Songraten ab 0,1 s)
+// Datensätze für questions und question_answers (Songraten ab 0,5 s)
 export function alsFrage(song, id) {
   // Untertitel in Klammern zählt als zweite richtige Schreibweise
   const antworten = [...new Set([song.titel, song.langtitel])].filter(a => norm(a));

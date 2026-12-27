@@ -1,9 +1,9 @@
 // Kurze Song-Ausschnitte exakt abspielen (TV und Admin-Vorschau).
-// Ein <audio>-Element startet und stoppt zu ungenau für 0,1 s, deshalb Web Audio:
+// Ein <audio>-Element startet und stoppt zu ungenau für kurze Ausschnitte, deshalb Web Audio:
 // Vorschau laden, dekodieren und auf das Sample genau abspielen.
 
 // Songraten: Ausschnitt je Stufe in Sekunden
-export const STEP_S=[0.1,0.5,2,8,15];
+export const STEP_S=[0.5,2,8,15];
 export const sek=s=>String(s).replace(".",",")+" s";
 
 let ctx=null,quelle=null,lauf=0;
@@ -19,7 +19,7 @@ puffer.set(url,p);
 return puffer.get(url);
 }
 
-// Stille am Anfang überspringen, sonst wären die 0,1 s stumm
+// Stille am Anfang überspringen, sonst wäre der erste Ausschnitt stumm
 function hoerbarAb(buf,start){
 const d=buf.getChannelData(0),n=Math.floor(buf.sampleRate/100);
 const bis=Math.min(d.length-n,Math.floor((start+5)*buf.sampleRate));

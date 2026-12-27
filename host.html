@@ -13,7 +13,7 @@
 <div class="shell">
 <header class="topbar">
 <div class="brand"><span class="mark">?!</span><span>Deutschrap<span class="accent">-Quiz</span></span></div>
-<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><span class="version">v19</span></div>
+<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><span class="version">v20</span></div>
 </header>
 
 <main>
@@ -96,7 +96,7 @@ const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publi
 const $=id=>document.getElementById(id);
 let currentQ=null,questionNo=0,snippetTimer=null,stepping=false;
 // Songraten: Zeit je Stufe (wie step_time_s in der DB), Ausschnittlängen stehen in assets/clip.js
-const STEP_TIME_S=[20,20,22,28,35];
+const STEP_TIME_S=[20,22,28,35];
 let letzteWiederholung=0;
 let lobby=null,round=null,shownRoundId=null,questionTimer=null,nextTimer=null,remaining=40,paused=false,revealing=false,advancing=false,controlChannel=null;
 // Abstand Serveruhr - lokale Uhr in ms, geschätzt bei jeder frisch angelegten Runde

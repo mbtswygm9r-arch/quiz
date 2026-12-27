@@ -48,7 +48,7 @@
 <option value="multiple_choice">Textfrage</option>
 <option value="image">Bilderrätsel</option>
 <option value="music">Musik: Song läuft</option>
-<option value="music_steps">Songraten ab 0,1 s (0,1/0,5/2/8/15 s)</option>
+<option value="music_steps">Songraten ab 0,5 s (0,5/2/8/15 s)</option>
 </select>
 </div>
 <div>
@@ -95,7 +95,7 @@
 <input id="mediaDuration" type="number" min="1" step="0.5" placeholder="leer">
 </div>
 </div>
-<p id="stufenHinweis" class="klein hidden">iTunes-Vorschauen sind 30 Sekunden aus dem Song, oft nicht der Anfang. Mit „Start bei“ legst du fest, wo die 0,1 Sekunden beginnen.</p>
+<p id="stufenHinweis" class="klein hidden">iTunes-Vorschauen sind 30 Sekunden aus dem Song, oft nicht der Anfang. Mit „Start bei“ legst du fest, wo der Ausschnitt beginnt.</p>
 <button type="button" id="probehoeren" class="ghost small">▶ Probehören</button>
 <div id="stufenProbe" class="actions hidden"></div>
 <div id="probePlayer"></div>
@@ -162,7 +162,7 @@ import{songname}from"./assets/songsuche.js";
 const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT",{auth:{storageKey:"quiz-admin-auth"}});
 const $=id=>document.getElementById(id);
 let bearbeiteId=null,fragen=[];
-const TYP_NAME={multiple_choice:"Textfrage",image:"Bilderrätsel",music:"Musik",music_steps:"Songraten ab 0,1 s"};
+const TYP_NAME={multiple_choice:"Textfrage",image:"Bilderrätsel",music:"Musik",music_steps:"Songraten ab 0,5 s"};
 
 function meldung(t,cls=""){const m=$("meldung");m.textContent=t;m.className=cls}
 function show(id,on=true){$(id).classList.toggle("hidden",!on)}
@@ -406,7 +406,7 @@ if(!text)return meldung("Bitte einen Fragetext eingeben.","error");
 if(modus==="choice"&&optionen.some(o=>!o))return meldung("Bitte alle vier Antworten ausfüllen.","error");
 if(modus==="text"&&!antworten.length)return meldung("Bitte mindestens eine richtige Antwort eintragen.","error");
 if(musik&&!$("mediaUrl").value.trim())return meldung("Bitte eine Musik-Quelle angeben.","error");
-if(typ==="music_steps"&&/youtu\.?be/i.test($("mediaUrl").value))return meldung("Songraten ab 0,1 s geht nur mit iTunes-Vorschauen, YouTube startet dafür zu ungenau.","error");
+if(typ==="music_steps"&&/youtu\.?be/i.test($("mediaUrl").value))return meldung("Songraten ab 0,5 s geht nur mit iTunes-Vorschauen, YouTube startet dafür zu ungenau.","error");
 if(typ==="music_steps"&&Number($("mediaStart").value)>14)return meldung("Start höchstens bei 14 s, sonst passt die 15-Sekunden-Stufe nicht mehr in die Vorschau.","error");
 if(typ==="image"&&!$("imageUrl").value.trim())return meldung("Bitte ein Bild hochladen oder eine Bild-URL angeben.","error");
 const dauer=$("mediaDuration").value.trim();
