@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b0b10">
+<title>Deutschrap-Quiz – Songs importieren</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body class="admin">
+<div class="shell">
+<header>
+<div class="brand"><span class="mark">?!</span><span>Deutschrap<span class="accent">-Quiz</span></span></div>
+<nav><a href="admin.html">← Zum Backoffice</a></nav>
+</header>
+<h1>Songs importieren</h1>
+<p class="muted">Sucht viele Songs auf einmal bei iTunes und legt sie als Musikfragen mit 30-Sekunden-Hörprobe an.</p>
+
+<section id="keinLogin" class="card hidden"><p>Bitte zuerst im <a href="admin.html">Backoffice</a> als Admin anmelden und dann diese Seite neu laden.</p></section>
+
+<div id="bereich" class="hidden">
+<section class="card">
+<label for="eingabe">Künstler oder „Künstler - Titel“, eine Zeile pro Eintrag</label>
+<textarea id="eingabe" rows="10" placeholder="Sido&#10;Haftbefehl - Chabos wissen wer der Babo ist"></textarea>
+<label for="max">Songs pro Künstler</label>
+<input id="max" type="number" min="1" max="50" value="5">
+<div class="actions">
+<button id="suchen">Songs suchen</button><button id="startliste" class="ghost">Deutschrap-Liste einfügen</button><button id="stopp" class="ghost hidden">Stopp</button>
+</div>
+<p id="status" role="status"></p>
+<p id="fehlend" class="klein"></p>
+</section>
+
+<section id="trefferKarte" class="card hidden">
+<h2>Gefunden: <span id="anzahl">0</span></h2>
+<p class="klein">Häkchen entfernen, was nicht ins Quiz soll. Hörproben: provided courtesy of iTunes.</p>
+<audio id="player" controls class="hidden"></audio>
+<div class="actions"><button id="alle" class="ghost small">Alle</button><button id="keine" class="ghost small">Keine</button></div>
+<div id="treffer"></div>
+<div class="actions" style="margin-top:16px"><button id="speichern">Speichern</button></div>
+<p id="meldung" role="status"></p>
+</section>
+</div>
+</div>
+
+<script type="module">
+import{createClient}from"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import{ABSTAND_MS,STARTLISTE,leseZeilen,suchUrl,waehleSongs,kuenstlerId,lookupUrl,schluessel,alsFrage}from"./assets/song-import.js";
+// gleiche Anmeldung wie admin.html
+const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT",{auth:{storageKey:"quiz-admin-auth"}});
+const $=id=>document.getElementById(id);
+const warte=ms=>new Promise(r=>setTimeout(r,ms));
+let songs=[],bekannt=new Set(),laeuft=false,gestoppt=false;
+
+function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n}
+function text(id,t,cls=""){$(id).textContent=t;$(id).className=cls}
+
+async function start(){
+const{data:{session}}=await supabase.auth.getSession();
+const{data:istAdmin}=session&&!session.user.is_anonymous?await supabase.rpc("is_admin"):{data:false};
+$(istAdmin?"bereich":"keinLogin").classList.remove("hidden");
+}
+
+// Hörproben-Adressen, die es schon als Frage gibt
+async function ladeBekannte(){
+const{data,error}=await supabase.rpc("admin_questions");
+if(error)throw error;
+bekannt=new Set((data||[]).map(f=>f.media_url).filter(Boolean));
+}
+
+async function frageItunes(url){
+const r=await fetch(url,{signal:AbortSignal.timeout(20000)});
+if(!r.ok)throw new Error("iTunes antwortet mit "+r.status);
+return(await r.json()).results||[];
+}
+
+// Bremst iTunes (Abfragegrenze), eine Minute warten und einmal wiederholen
+async function mitPause(url,name){
+try{return await frageItunes(url)}catch{
+text("status",`iTunes bremst gerade. Weiter mit ${name} in einer Minute …`);
+for(let i=0;i<60&&!gestoppt;i++)await warte(1000);
+if(gestoppt)return null;
+try{return await frageItunes(url)}catch{return null}
+}
+}
+
+async function suche(){
+const zeilen=leseZeilen($("eingabe").value);
+if(!zeilen.length)return text("status","Bitte mindestens einen Künstler eintragen.","error");
+const max=Math.min(50,Math.max(1,Number($("max").value)||5));
+laeuft=true;gestoppt=false;songs=[];$("treffer").replaceChildren();text("fehlend","","klein");text("meldung","");
+$("suchen").disabled=true;$("speichern").disabled=true;$("stopp").classList.remove("hidden");
+const ohne=[],fehler=[],keys=new Set();let schonDa=0,fertig=0;
+try{
+await ladeBekannte();
+for(const z of zeilen){
+if(gestoppt)break;
+if(fertig)await warte(ABSTAND_MS);
+if(gestoppt)break;
+const name=z.titel?`${z.kuenstler} - ${z.titel}`:z.kuenstler;
+text("status",`${fertig+1} von ${zeilen.length}: ${name} …`);
+const roh=await mitPause(suchUrl(z),name);fertig++;
+if(!roh){if(!gestoppt)fehler.push(name);continue}
+let gefunden=waehleSongs(roh,z,max);
+const id=!z.titel&&gefunden.length<max&&kuenstlerId(roh,z.kuenstler);
+if(id&&!gestoppt){
+await warte(ABSTAND_MS);
+const mehr=await mitPause(lookupUrl(id),name);
+if(mehr)gefunden=waehleSongs([...roh,...mehr],z,max);
+}
+if(!gefunden.length)ohne.push(name);
+for(const s of gefunden){
+const k=schluessel(s.titel,s.kuenstler);
+if(bekannt.has(s.previewUrl)){schonDa++;continue}
+if(keys.has(k))continue;
+keys.add(k);songs.push(s);zeige(s);
+}
+}
+text("status",`${gestoppt?"Gestoppt":"Fertig"}: ${songs.length} neue Songs${schonDa?`, ${schonDa} waren schon im Quiz`:""}.`,"success");
+text("fehlend",[ohne.length?"Nichts gefunden für: "+ohne.join(", "):"",fehler.length?"Nicht abgefragt: "+fehler.join(", "):""].filter(Boolean).join(" · "),"klein");
+}catch(e){text("status","Fehler: "+e.message,"error")}
+laeuft=false;$("suchen").disabled=false;$("stopp").classList.add("hidden");zaehle();
+}
+
+function zeige(s){
+$("trefferKarte").classList.remove("hidden");
+const row=el("label","treffer");
+const box=el("input");box.type="checkbox";box.checked=true;box.style.width="auto";box.onchange=()=>{s.gewaehlt=box.checked;zaehle()};
+s.gewaehlt=true;s.box=box;
+const img=el("img");img.src=s.bild;img.alt="";img.loading="lazy";
+const info=el("div","info");info.append(el("b",null,s.titel),el("span","klein",[s.kuenstler,s.album,s.jahr].filter(Boolean).join(" · ")));
+const play=el("button","ghost small","▶");play.type="button";play.setAttribute("aria-label",`${s.titel} anhören`);
+play.onclick=e=>{e.preventDefault();$("player").classList.remove("hidden");$("player").src=s.previewUrl;$("player").play()};
+row.append(box,img,info,play);
+if(/^https:\/\//.test(s.link)){const a=el("a","klein","iTunes");a.href=s.link;a.target="_blank";a.rel="noopener";row.append(a)}
+$("treffer").appendChild(row);zaehle();
+}
+function zaehle(){
+const n=songs.filter(s=>s.gewaehlt).length;
+$("anzahl").textContent=songs.length;
+$("speichern").textContent=`${n} Songs speichern`;$("speichern").disabled=laeuft||!n;
+}
+function alle(an){for(const s of songs){s.gewaehlt=an;s.box.checked=an}zaehle()}
+
+async function speichere(){
+const wahl=songs.filter(s=>s.gewaehlt);if(!wahl.length)return;
+$("speichern").disabled=$("suchen").disabled=true;let gespeichert=0;
+try{
+for(let i=0;i<wahl.length;i+=50){
+const teil=wahl.slice(i,i+50),daten=teil.map(s=>alsFrage(s,crypto.randomUUID()));
+const{error}=await supabase.from("questions").insert(daten.map(d=>d.frage));
+if(error)throw error;
+const{error:ea}=await supabase.from("question_answers").insert(daten.flatMap(d=>d.antworten));
+if(ea){
+// keine Fragen ohne richtige Antwort zurücklassen
+await supabase.from("questions").delete().in("id",daten.map(d=>d.frage.id));
+throw ea;
+}
+gespeichert+=teil.length;
+for(const s of teil){s.box.closest(".treffer").remove();songs.splice(songs.indexOf(s),1)}
+text("meldung",`${gespeichert} von ${wahl.length} gespeichert …`);
+}
+text("meldung",`${gespeichert} Songs gespeichert. Du findest sie im Backoffice.`,"success");
+}catch(e){text("meldung",`${gespeichert} gespeichert, dann Fehler: ${e.message}`,"error")}
+$("suchen").disabled=false;zaehle();
+}
+
+$("suchen").onclick=suche;
+$("startliste").onclick=()=>{$("eingabe").value=STARTLISTE};
+$("stopp").onclick=()=>{gestoppt=true;text("status","Stoppe …")};
+$("alle").onclick=()=>alle(true);$("keine").onclick=()=>alle(false);
+$("speichern").onclick=speichere;
+start();
+</script>
+</body>
+</html>
