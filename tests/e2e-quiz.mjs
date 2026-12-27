@@ -1,5 +1,5 @@
 // E2E-Test gegen die veröffentlichte Seite (GitHub Pages + Live-Supabase).
-// Ablauf: Host erstellt Lobby, wählt 5 Fragen/40 s, 2 Spieler treten bei, alle Fragen werden gespielt.
+// Ablauf: Host erstellt Lobby, wählt bis zu 5 Fragen/40 s, 2 Spieler treten bei, alle Fragen werden gespielt.
 // Geprüft: Antwort über submit_answer, keine Doppelantwort, Pause behält
 // Restzeit, Auflösung bleibt stehen, "Keine Antwort", Ende nach N Fragen,
 // Host-Reload stellt das Spiel wieder her.
@@ -64,7 +64,7 @@ try {
   await host.locator('#players li').nth(1).waitFor({ timeout: 20000 });
   check((await host.locator('#players b').count()) === 0, 'Spielername wird als Text angezeigt (kein HTML)');
 
-  // Fragen-Mix: höchstens 5 Fragen, 40 s
+  // Fragen-Mix: höchstens 5 Fragen, je nach Bestand mindestens 2, 40 s
   await host.locator('#mix input').first().waitFor({ timeout: 20000 });
   for (const [art, n] of [['multiple_choice', 2], ['image', 1], ['music', 2], ['music_steps', 0]]) {
     const feld = host.locator(`#mix-${art}`);
@@ -76,7 +76,7 @@ try {
   await host.getByRole('button', { name: 'Quiz starten' }).click();
   await host.locator('#quiz').waitFor({ state: 'visible', timeout: 20000 });
   const total = Number((await host.locator('#questionTotal').innerText()).trim());
-  check(total >= 3 && total <= 5, `Anzeige „Frage 1/${total}“`);
+  check(total >= 2 && total <= 5, `Anzeige „Frage 1/${total}“`);
 
   for (const p of [anna, ben]) {
     await p.waitForURL(/session-v2\.html/, { timeout: 30000 });
