@@ -64,11 +64,14 @@ try {
   await host.locator('#players li').nth(1).waitFor({ timeout: 20000 });
   check((await host.locator('#players b').count()) === 0, 'Spielername wird als Text angezeigt (kein HTML)');
 
-  // Etappe 3: 5 Fragen (oder alle, falls weniger), 40 s
-  await host.locator('#countChoices label:not(.hidden)').first().waitFor({ timeout: 20000 });
-  const five = host.locator('#countChoices input[value="5"]');
-  if (await five.isEnabled()) await host.locator('#countChoices label:has(input[value="5"])').click();
-  else await host.locator('#countChoices label:has(input[value="all"])').click();
+  // Fragen-Mix: höchstens 5 Fragen, 40 s
+  await host.locator('#mix input').first().waitFor({ timeout: 20000 });
+  for (const [art, n] of [['multiple_choice', 2], ['image', 1], ['music', 2], ['music_steps', 0]]) {
+    const feld = host.locator(`#mix-${art}`);
+    if (!await feld.count()) continue;
+    await feld.fill(String(n));
+    await feld.blur();
+  }
   await host.locator('label:has(input[name="timeLimit"][value="40"])').click();
   await host.getByRole('button', { name: 'Quiz starten' }).click();
   await host.locator('#quiz').waitFor({ state: 'visible', timeout: 20000 });
