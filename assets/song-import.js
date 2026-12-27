@@ -68,7 +68,6 @@ Farid Bang
 Fatoni
 Favorite
 Ferris MC
-Fettes Brot
 Finch
 Fiva
 Fler
@@ -375,7 +374,11 @@ function alsSong(t, id) {
     zensiert: t.trackExplicitness === "cleaned",
   };
 }
-const brauchbar = t => t.previewUrl && t.trackName && /^https:\/\/[^/]+\.apple\.com\//.test(t.previewUrl) && norm(titelKurz(t.trackName));
+// Künstler, die im Quiz nicht vorkommen sollen, auch nicht als Gast
+const UNERWUENSCHT = /\bfettes brot\b/;
+const erwuenscht = t => !UNERWUENSCHT.test(norm(`${t.artistName} ${t.trackName}`));
+
+const brauchbar = t => t.previewUrl && t.trackName && /^https:\/\/[^/]+\.apple\.com\//.test(t.previewUrl) && norm(titelKurz(t.trackName)) && erwuenscht(t);
 const sonderfassung = titel => ZUSATZ.test(titel) || KEIN_SONG.test(titel);
 
 // Macht aus einer iTunes-Antwort höchstens `max` brauchbare Songs, Reihenfolge wie von Apple geliefert
