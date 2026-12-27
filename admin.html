@@ -147,6 +147,8 @@
 
 <section class="card">
 <h2>Fragen</h2>
+<input id="listeSuche" type="search" placeholder="Fragen durchsuchen (Text, Antwort, Künstler)" aria-label="Fragen durchsuchen" class="hidden">
+<p id="listeStand" class="klein"></p>
 <div id="liste"></div>
 </section>
 </div>
@@ -225,9 +227,19 @@ async function ladeFragen(){
 const{data,error}=await supabase.rpc("admin_questions");
 if(error)return meldung("Fehler: "+error.message,"error");
 fragen=data||[];
+zeigeListe();
+}
+
+// Bei Tausenden Songs nicht alles auf einmal zeigen
+const SCHRITT=100;let sichtbar=SCHRITT;
+function zeigeListe(){
 const liste=$("liste");liste.replaceChildren();
+$("listeSuche").classList.toggle("hidden",!fragen.length);$("listeStand").textContent="";
 if(!fragen.length){liste.appendChild(el("p",null,"Noch keine Fragen."));return}
-for(const f of fragen){
+const worte=$("listeSuche").value.toLowerCase().split(/\s+/).filter(Boolean);
+const passend=worte.length?fragen.filter(f=>{const t=[f.display_text,f.artist,...(f.answers||[]),...(f.options||[]).map(o=>o.option_text)].join(" ").toLowerCase();return worte.every(w=>t.includes(w))}):fragen;
+$("listeStand").textContent=worte.length?`${passend.length} von ${fragen.length} Fragen`:`${fragen.length} Fragen`;
+for(const f of passend.slice(0,sichtbar)){
 const box=el("div","frage");
 box.appendChild(el("strong",null,f.display_text));
 box.appendChild(el("div",null));
@@ -244,7 +256,9 @@ const b2=el("button","danger small","Löschen");b2.onclick=()=>loesche(f.id);
 const act=el("div","actions");act.append(b1,b2);box.append(act);
 liste.appendChild(box);
 }
+if(passend.length>sichtbar){const mehr=el("button","ghost",`Weitere anzeigen (${passend.length-sichtbar})`);mehr.onclick=()=>{sichtbar+=SCHRITT;zeigeListe()};liste.appendChild(mehr)}
 }
+$("listeSuche").oninput=()=>{sichtbar=SCHRITT;zeigeListe()};
 
 function formularLeeren(){
 bearbeiteId=null;$("formTitle").textContent="Neue Frage";
