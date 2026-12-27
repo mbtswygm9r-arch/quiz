@@ -49,7 +49,7 @@
 
 <script type="module">
 import{createClient}from"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import{ABSTAND_MS,STARTLISTE,leseZeilen,suchUrl,waehleSongs,findeTitel,planeAbfragen,kuenstlerId,lookupUrl,schluessel,alsFrage}from"./assets/song-import.js";
+import{ABSTAND_MS,STARTLISTE,leseZeilen,sucheSongs,planeAbfragen,schluessel,alsFrage}from"./assets/song-import.js";
 // gleiche Anmeldung wie admin.html
 const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT",{auth:{storageKey:"quiz-admin-auth"}});
 const $=id=>document.getElementById(id);
@@ -107,31 +107,22 @@ for(let i=0;i<minuten*60&&!gestoppt;i++)await warte(1000);
 }
 }
 
+const KEINE_ANTWORT=new Error("iTunes antwortet nicht");
 // Eine Abfrage aus dem Plan. Liefert false, wenn iTunes nicht mehr antwortet
 async function erledige(a){
 const name=a.titel?`${a.kuenstler} - ${a.titel}`:a.kuenstler;
 const n=stand.plan.length-stand.pos;
-text("status",`Abfrage ${stand.pos+1} von ${stand.plan.length}: ${name} · ${stand.songs.length} Songs · noch etwa ${Math.ceil(n*ABSTAND_MS/60000)} min`);
+text("status",`Abfrage ${stand.pos+1} von ${stand.plan.length}: ${name} · ${stand.songs.length} Songs · noch etwa ${Math.ceil(n*2.5*ABSTAND_MS/60000)} min`);
 $("balken").value=stand.pos/stand.plan.length;
-let roh=await mitPause(suchUrl(a),name);
-if(!roh)return false;
-if(a.titel){
-const s=findeTitel(roh,a.kuenstler,a.titel);
-s?nimm(s):stand.ohne.push(name);
-}else if(a.gruppe){
-const fehlt=a.gruppe.filter(z=>{const s=findeTitel(roh,z.kuenstler,z.titel);if(s)nimm(s);return!s});
-stand.plan.push(...fehlt);
-}else{
-let gefunden=waehleSongs(roh,a,stand.max);
-const id=gefunden.length<stand.max&&kuenstlerId(roh,a.kuenstler);
-if(id){
-const mehr=await mitPause(lookupUrl(id),name);
-if(!mehr)return false;
-gefunden=waehleSongs([...roh,...mehr],a,stand.max);
-}
-if(!gefunden.length)stand.ohne.push(name);
-gefunden.forEach(nimm);
-}
+let r;
+try{r=await sucheSongs(a,async url=>{
+const roh=await mitPause(url,name);
+if(!roh)throw KEINE_ANTWORT;
+return roh;
+},stand.max)}catch(e){if(e===KEINE_ANTWORT)return false;throw e}
+r.songs.forEach(nimm);
+stand.ohne.push(...r.ohne.map(z=>z.titel?`${z.kuenstler} - ${z.titel}`:z.kuenstler));
+stand.plan.push(...r.spaeter);
 return true;
 }
 

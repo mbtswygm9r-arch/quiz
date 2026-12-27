@@ -358,9 +358,12 @@ export function deutschrap(track, id) {
   return bekannt || namen.some(n => DEUTSCHRAP.has(n)) ? "ja" : "pruefen";
 }
 
-// Alle Songs eines Künstlers, falls die Suche zu wenig Brauchbares liefert
+const adresse = (pfad, werte) => `https://itunes.apple.com/${pfad}?` + new URLSearchParams({ country: "DE", limit: "200", ...werte });
+
+// Songs zu einem Künstler oder zu Alben (mehrere ids mit Komma). Die Suche von iTunes lässt alle Titel
+// mit "Explicit"-Kennzeichnung weg, hier sind sie dabei
 export function lookupUrl(id) {
-  return "https://itunes.apple.com/lookup?" + new URLSearchParams({ id, entity: "song", country: "DE", limit: "200" });
+  return adresse("lookup", { id, entity: "song" });
 }
 
 function alsSong(t, id) {
@@ -407,8 +410,7 @@ export function findeTitel(ergebnisse, kuenstler, titel) {
     .sort((a, b) => a.rang - b.rang || wert[a.song.deutschrap] - wert[b.song.deutschrap] || a.song.zensiert - b.song.zensiert)[0]?.song ?? null;
 }
 
-// Plant die Abfragen. Ab 3 Titeln desselben Künstlers reicht zuerst eine gemeinsame Abfrage,
-// nur was dort fehlt, wird danach einzeln gesucht.
+// Plant die Abfragen: Titel desselben Künstlers werden zusammen gesucht
 export function planeAbfragen(zeilen) {
   const titel = new Map(), plan = [];
   for (const z of zeilen) {
@@ -418,9 +420,60 @@ export function planeAbfragen(zeilen) {
     titel.get(key).gruppe.push(z);
   }
   for (const g of titel.values())
-    if (g.gruppe.length >= 3) plan.push(g);
+    if (g.gruppe.length > 1) plan.push(g);
     else plan.push(...g.gruppe);
   return plan;
+}
+
+const ALBEN_JE_ABFRAGE = 40;
+
+// Künstlerseite: alle Songs, die iTunes auf einmal herausgibt (höchstens 200), dazu Treffer der Suche mit Gästen.
+async function katalog(kuenstler, hole) {
+  const suche = await hole(suchUrl({ kuenstler }));
+  let id = kuenstlerId(suche, kuenstler);
+  if (!id) {
+    // nur "Explicit"-Titel: Die Songsuche ist leer, die Künstlersuche nicht
+    const wer = await hole(adresse("search", { term: kuenstler, media: "music", entity: "musicArtist", limit: "10" }));
+    id = wer.find(k => istRap(k) && norm(k.artistName) === norm(kuenstler))?.artistId ?? null;
+  }
+  return { id, songs: id ? [...await hole(lookupUrl(id)), ...suche] : suche };
+}
+
+// Alben, von denen noch nicht alle Titel bekannt sind
+async function restlicheAlben(id, songs, hole) {
+  const da = new Map();
+  for (const t of songs) if (t.collectionId) da.set(t.collectionId, (da.get(t.collectionId) || new Set()).add(t.trackId));
+  return (await hole(adresse("lookup", { id, entity: "album" })))
+    .filter(a => a.wrapperType === "collection" && !sonderfassung(a.collectionName || "") && (da.get(a.collectionId)?.size || 0) < a.trackCount)
+    .map(a => a.collectionId);
+}
+
+// Erledigt eine Abfrage aus dem Plan. `hole(url)` liefert die Ergebnisse von iTunes oder wirft einen Fehler.
+// Ergebnis: gefundene Songs, nicht gefundene Zeilen und Zeilen, die noch einzeln gesucht werden sollen.
+export async function sucheSongs(a, hole, max) {
+  const songs = [];
+  const suche = (roh, zeilen) => zeilen.filter(z => {
+    const s = findeTitel(roh, z.kuenstler, z.titel);
+    if (s) songs.push(s);
+    return !s;
+  });
+  if (!a.titel && !a.gruppe) {
+    const gefunden = waehleSongs((await katalog(a.kuenstler, hole)).songs, a, max);
+    return { songs: gefunden, ohne: gefunden.length ? [] : [a], spaeter: [] };
+  }
+  let fehlt = a.gruppe || suche(await hole(suchUrl(a)), [a]);
+  if (!fehlt.length || a.nurSuche) return { songs, ohne: fehlt, spaeter: [] };
+  const { id, songs: alle } = await katalog(a.kuenstler.split(/[,;]/)[0].trim(), hole);
+  fehlt = suche(alle, fehlt);
+  if (fehlt.length && id) {
+    const alben = await restlicheAlben(id, alle, hole);
+    for (let i = 0; i < alben.length && fehlt.length; i += ALBEN_JE_ABFRAGE)
+      fehlt = suche(await hole(lookupUrl(alben.slice(i, i + ALBEN_JE_ABFRAGE).join(","))), fehlt);
+  }
+  // Gastauftritte stehen nicht beim Künstler, die findet nur die Suche nach dem Titel
+  return a.gruppe
+    ? { songs, ohne: [], spaeter: fehlt.map(z => ({ ...z, nurSuche: true })) }
+    : { songs, ohne: fehlt, spaeter: [] };
 }
 
 // Datensätze für questions und question_answers (Songraten ab 0,1 s)
