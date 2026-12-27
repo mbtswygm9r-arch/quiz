@@ -372,4 +372,7 @@ textarea{resize:vertical;line-height:1.4}
 .phone .tipps li.skip{opacity:.7}
 /* Songs importieren: Titel und Künstler in normaler Schreibweise */
 .admin label.treffer{margin:0;text-transform:none;letter-spacing:0;cursor:pointer;color:var(--text)}
-.admin label.treffer input{margin:0;flex:none}
+.admin label.treffer input{width:auto;margin:0;flex:none}
+.admin progress{width:100%;height:10px;accent-color:var(--gold);margin:4px 0 12px}
+.admin .nur-pruefen .treffer:not(.pruefen){display:none}
+.admin .treffer .tag{align-self:flex-start;margin-top:4px;padding:1px 8px;border-radius:999px;font-size:.72rem;font-weight:800;background:rgba(255,61,110,.15);color:var(--hot)}
