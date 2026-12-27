@@ -370,3 +370,6 @@ textarea{resize:vertical;line-height:1.4}
 .phone .tipps li.fast{border-color:var(--gold)}
 .phone .tipps li.bad{border-color:var(--bad)}
 .phone .tipps li.skip{opacity:.7}
+/* Songs importieren: Titel und Künstler in normaler Schreibweise */
+.admin label.treffer{margin:0;text-transform:none;letter-spacing:0;cursor:pointer;color:var(--text)}
+.admin label.treffer input{margin:0;flex:none}
