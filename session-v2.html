@@ -24,16 +24,23 @@
 <p id="questionText"></p>
 <div id="options"></div>
 <form id="textForm" class="text-answer hidden" autocomplete="off">
-<input id="textAnswer" maxlength="200" placeholder="Deine Antwort" enterkeyhint="send" autocapitalize="off" spellcheck="false">
+<input id="textAnswer" maxlength="200" placeholder="Deine Antwort" enterkeyhint="send" autocapitalize="off" autocorrect="off" spellcheck="false">
+<div id="vorschlaege" class="vorschlaege hidden"></div>
 <button type="submit" id="textSubmit">Absenden</button>
 </form>
 <p id="answerError" class="falsch"></p>
+<div id="stufenKnoepfe" class="stufen-knoepfe hidden">
+<button type="button" id="nochmalButton" class="ghost">▶ Nochmal</button>
+<button type="button" id="skipButton" class="ghost">Skip ⏭</button>
+</div>
+<ul id="tipps" class="tipps"></ul>
 <div class="pausebar"><button id="pauseButton" class="ghost">Pause</button></div>
 </div>
 <div id="waiting" class="card state hidden">
 <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-<div class="big">Antwort ist drin</div>
+<div class="big" id="waitingTitle">Antwort ist drin</div>
 <p class="lead" id="waitingText">Warte auf die Auflösung am TV …</p>
+<ul id="tippsWarten" class="tipps"></ul>
 <div class="pausebar"><button id="pauseButtonWaiting" class="ghost">Pause</button></div>
 </div>
 <div id="result" class="card state hidden">
@@ -52,6 +59,8 @@
 
 <script type="module">
 import{createClient}from"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import{STEP_S,sek}from"./assets/clip.js";
+import{sucheSongs}from"./assets/songsuche.js";
 const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT");
 const $=id=>document.getElementById(id);
 let timeRound=null,timeMax=0;
@@ -84,7 +93,45 @@ return data;
 // Realtime kann load() mehrfach kurz hintereinander auslösen: nur der jüngste Aufruf darf rendern,
 // und eine Frage wird pro Runde nur einmal aufgebaut (sonst verschwindet z. B. "Antwort gespeichert").
 let loadSeq=0,renderedKey=null;
-const STEP_S=[1,3,5,10,20];
+
+// --- Songraten in Stufen ---
+let gewaehlt=null,suchTimer=null,suchNr=0;
+const ERGEBNIS={correct:["✓","ok"],artist:["~","fast"],wrong:["✗","bad"],skip:["⏭","skip"]};
+function zeigeTipps(tries){
+for(const id of["tipps","tippsWarten"])$(id).replaceChildren(...tries.map(t=>{
+const[icon,cls]=ERGEBNIS[t.result]||ERGEBNIS.wrong;
+const li=document.createElement("li");li.className=cls;
+const zeit=document.createElement("b");zeit.textContent=sek(STEP_S[t.step-1]);
+const text=document.createElement("span");text.textContent=t.result==="skip"?"Übersprungen":t.text+(t.result==="artist"?" (Künstler stimmt!)":"");
+const i=document.createElement("i");i.textContent=icon;
+li.append(zeit,text,i);return li}));
+}
+// Nach Tipp oder Skip: sofort zeigen, wie es stand, dann auf die nächste Stufe warten
+function zeigeStufeWarten(tries,letzteStufe){
+zeigeTipps(tries);
+const last=tries.at(-1)?.result,geloest=tries.some(t=>t.result==="correct");
+$("waitingTitle").textContent=geloest?"Erraten!":last==="skip"?"Übersprungen":last==="artist"?"Fast! Künstler stimmt":"Leider falsch";
+$("waitingText").textContent=geloest?"Jetzt nichts verraten. Die anderen raten noch.":letzteStufe?"Das war die letzte Stufe. Gleich kommt die Auflösung.":"Sobald alle getippt oder geskippt haben, kommt ein längerer Ausschnitt.";
+hideAll();show("waiting");
+}
+function leereVorschlaege(){clearTimeout(suchTimer);suchNr++;$("vorschlaege").replaceChildren();show("vorschlaege",false)}
+function suchen(){
+leereVorschlaege();
+const begriff=$("textAnswer").value.trim();if(begriff.length<2)return;
+const my=suchNr;
+suchTimer=setTimeout(async()=>{
+const treffer=await sucheSongs(begriff);
+if(my!==suchNr||!treffer?.length)return;
+$("vorschlaege").replaceChildren(...treffer.map(t=>{
+const b=document.createElement("button");b.type="button";
+const titel=document.createElement("b");titel.textContent=t.title;
+const wer=document.createElement("span");wer.textContent=t.artist;
+b.append(titel,wer);
+b.onclick=()=>{gewaehlt=t;$("textAnswer").value=`${t.title} – ${t.artist}`;leereVorschlaege();$("textAnswer").blur()};
+return b}));
+show("vorschlaege");
+},300);
+}
 async function load(){
 if(!lobbyId)return;
 const my=++loadSeq;
@@ -106,8 +153,14 @@ if(renderedKey===key)return;
 renderedKey=key;answered=false;$("answerError").textContent="";
 {const p=await getPlayer();if(p){const{data:mine}=await supabase.from("player_answers").select("id").eq("round_id",r.id).eq("player_id",p.id).eq("step",r.step||1).maybeSingle();if(mine)answered=true}}
 const steps=r.step_count>1;
-$("qPill").textContent=steps?`Stufe ${r.step}/${r.step_count}`:"Deine Antwort";
-$("waitingText").textContent=steps&&r.step<r.step_count?"Tipp ist drin. Liegt nicht jeder richtig, kommt ein längerer Ausschnitt.":"Warte auf die Auflösung am TV …";
+if(steps){
+const{data:tries}=await supabase.rpc("my_tries",{p_round_id:r.id});
+if(renderedKey!==key)return;
+zeigeTipps(tries||[]);
+if(tries?.some(t=>t.result==="correct"||t.step===r.step)){answered=true;return zeigeStufeWarten(tries,r.step>=r.step_count)}
+}else zeigeTipps([]);
+$("qPill").textContent=steps?`Stufe ${r.step}/${r.step_count} · ${sek(STEP_S[r.step-1])}`:"Deine Antwort";
+$("waitingTitle").textContent="Antwort ist drin";$("waitingText").textContent="Warte auf die Auflösung am TV …";
 if(answered){hideAll();show("waiting");return}
 const{data:q}=await supabase.from("questions").select("*").eq("id",r.question_id).single();
 const{data:options}=q.answer_mode==="text"?{data:[]}:await supabase.from("question_options").select("id,option_text,sort_order").eq("question_id",r.question_id).order("sort_order");
@@ -115,13 +168,36 @@ if(renderedKey!==key||answered)return;
 $("questionText").textContent=q.display_text;
 $("options").innerHTML="";
 show("options",q.answer_mode!=="text");show("textForm",q.answer_mode==="text");
+show("stufenKnoepfe",steps);
+// wartet nach Tipp/Skip auf die nächste Stufe, falls die nicht schon läuft
+const stufeFertig=async()=>{
+const{data:tries}=await supabase.rpc("my_tries",{p_round_id:r.id});
+if(renderedKey!==key||round?.revealed_at)return;
+answered=true;$("textAnswer").blur();zeigeStufeWarten(tries||[],r.step>=r.step_count);
+};
+if(steps){
+$("skipButton").disabled=false;$("skipButton").textContent=r.step<r.step_count?"Skip ⏭":"Aufgeben";
+$("skipButton").onclick=async()=>{
+$("skipButton").disabled=true;$("answerError").textContent="";
+const{error}=await supabase.rpc("skip_step",{p_round_id:r.id,p_step:r.step});
+if(!error||/bereits/.test(error.message))return stufeFertig();
+if(renderedKey!==key)return;
+$("answerError").textContent=error.message;$("skipButton").disabled=/vorbei|abgelaufen/.test(error.message);
+};
+}
+gewaehlt=null;leereVorschlaege();
+$("textAnswer").oninput=steps?()=>{gewaehlt=null;suchen()}:null;
+$("textAnswer").placeholder=steps?"Song suchen …":"Deine Antwort";
 if(q.answer_mode==="text"){
 $("textAnswer").value="";$("textAnswer").disabled=false;$("textSubmit").disabled=false;
 $("textForm").onsubmit=async e=>{
 e.preventDefault();
 const text=$("textAnswer").value.trim();if(!text)return;
 $("textAnswer").disabled=true;$("textSubmit").disabled=true;$("answerError").textContent="";
-const{error}=await supabase.rpc("submit_text_answer",{p_round_id:r.id,p_text:text});
+leereVorschlaege();
+const{error}=steps?await supabase.rpc("submit_song_guess",{p_round_id:r.id,p_text:gewaehlt?.title??text,p_artist:gewaehlt?.artist??null}):await supabase.rpc("submit_text_answer",{p_round_id:r.id,p_text:text});
+if(steps&&(!error||/bereits/.test(error.message)))return stufeFertig();
+if(renderedKey!==key)return;
 if(!error||/bereits/.test(error.message)){answered=true;$("textAnswer").blur();hideAll();show("waiting");return}
 $("answerError").textContent=error.message;
 if(!/vorbei|abgelaufen/.test(error.message)){$("textAnswer").disabled=false;$("textSubmit").disabled=false}
@@ -132,6 +208,7 @@ const b=document.createElement("button");b.textContent=o.option_text;b.dataset.k
 b.onclick=async()=>{
 $("options").querySelectorAll("button").forEach(x=>{x.disabled=true;x.classList.toggle("chosen",x===b)});$("answerError").textContent="";
 const{error}=await supabase.rpc("submit_answer",{p_round_id:r.id,p_option_id:o.id});
+if(steps&&!error)return stufeFertig();
 if(!error||/bereits/.test(error.message)){answered=true;hideAll();show("waiting");return}
 $("answerError").textContent=error.message;
 if(!/vorbei|abgelaufen/.test(error.message))$("options").querySelectorAll("button").forEach(x=>x.disabled=false);
@@ -139,7 +216,8 @@ if(!/vorbei|abgelaufen/.test(error.message))$("options").querySelectorAll("butto
 $("options").appendChild(b);
 });
 hideAll();show("question");
-if(q.answer_mode==="text")setTimeout(()=>$("textAnswer").focus(),50);
+// beim Songraten bleibt die Tastatur erst zu, damit „Nochmal“ und „Skip“ sichtbar sind
+if(q.answer_mode==="text"&&!steps)setTimeout(()=>$("textAnswer").focus(),50);
 }
 
 function setPaused(on){
@@ -150,6 +228,11 @@ function togglePause(){
 setPaused(!paused);
 controlChannel?.send({type:"broadcast",event:"control",payload:{action:paused?"pause":"resume"}});
 }
+
+$("nochmalButton").onclick=()=>{
+const b=$("nochmalButton");b.disabled=true;setTimeout(()=>b.disabled=false,1500);
+controlChannel?.send({type:"broadcast",event:"control",payload:{action:"replay"}});
+};
 
 async function showResult(r){
 const p=await getPlayer();

@@ -48,7 +48,7 @@
 <option value="multiple_choice">Textfrage</option>
 <option value="image">Bilderrätsel</option>
 <option value="music">Musik: Song läuft</option>
-<option value="music_steps">Musik: stufenweise (1/3/5/10/20 s)</option>
+<option value="music_steps">Songraten ab 0,1 s (0,1/0,5/2/8/15 s)</option>
 </select>
 </div>
 <div>
@@ -88,14 +88,16 @@
 <div class="grid2">
 <div>
 <label for="mediaStart">Start bei (Sekunden)</label>
-<input id="mediaStart" type="number" min="0" step="0.5" value="0">
+<input id="mediaStart" type="number" min="0" step="0.1" value="0">
 </div>
 <div id="laengeFeld">
 <label for="mediaDuration">Länge (Sekunden, leer = bis zum Ende)</label>
 <input id="mediaDuration" type="number" min="1" step="0.5" placeholder="leer">
 </div>
 </div>
+<p id="stufenHinweis" class="klein hidden">iTunes-Vorschauen sind 30 Sekunden aus dem Song, oft nicht der Anfang. Mit „Start bei“ legst du fest, wo die 0,1 Sekunden beginnen.</p>
 <button type="button" id="probehoeren" class="ghost small">▶ Probehören</button>
+<div id="stufenProbe" class="actions hidden"></div>
 <div id="probePlayer"></div>
 </div>
 
@@ -110,7 +112,11 @@
 </div>
 
 <div id="textFelder" class="hidden">
-<label for="richtigeAntworten">Richtige Antworten (eine pro Zeile, z. B. „Bushido“ und „Sonny Black“)</label>
+<div id="artistFeld" class="hidden">
+<label for="artist">Künstler</label>
+<input id="artist" placeholder="z. B. Sido">
+</div>
+<label for="richtigeAntworten" id="antwortenLabel">Richtige Antworten (eine pro Zeile, z. B. „Bushido“ und „Sonny Black“)</label>
 <textarea id="richtigeAntworten" rows="4" placeholder="Bushido&#10;Sonny Black"></textarea>
 <div class="grid2">
 <div>
@@ -148,15 +154,24 @@
 
 <script type="module">
 import{createClient}from"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import{STEP_S,sek,spieleClip}from"./assets/clip.js";
+import{songname}from"./assets/songsuche.js";
 // eigener Speicher-Schlüssel, damit der Admin-Login nicht die anonyme Host-/Spieler-Sitzung im selben Browser ersetzt
 const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT",{auth:{storageKey:"quiz-admin-auth"}});
 const $=id=>document.getElementById(id);
 let bearbeiteId=null,fragen=[];
-const TYP_NAME={multiple_choice:"Textfrage",image:"Bilderrätsel",music:"Musik",music_steps:"Musik stufenweise"};
+const TYP_NAME={multiple_choice:"Textfrage",image:"Bilderrätsel",music:"Musik",music_steps:"Songraten ab 0,1 s"};
 
 function meldung(t,cls=""){const m=$("meldung");m.textContent=t;m.className=cls}
 function show(id,on=true){$(id).classList.toggle("hidden",!on)}
 function felderAnpassen(){
+const stufen=$("quizType").value==="music_steps";
+if(stufen){$("answerMode").value="text";$("mediaType").value="apple"}
+$("answerMode").disabled=stufen;$("mediaType").disabled=stufen;
+for(const id of["artistFeld","stufenProbe","stufenHinweis"])show(id,stufen);
+show("probehoeren",!stufen);
+$("antwortenLabel").textContent=stufen?"Songtitel (weitere Schreibweisen je Zeile)":"Richtige Antworten (eine pro Zeile, z. B. „Bushido“ und „Sonny Black“)";
+$("richtigeAntworten").placeholder=stufen?"Mein Block":"Bushido\nSonny Black";
 const typ=$("quizType").value,modus=$("answerMode").value;
 show("bildFelder",typ==="image");
 show("musicFelder",typ==="music"||typ==="music_steps");
@@ -221,7 +236,7 @@ box.appendChild(el("span","tag"+(musik?" music":""),(TYP_NAME[f.quiz_type]||f.qu
 if(f.quiz_type==="image"&&!f.image_url&&!f.media_url)box.appendChild(el("span","tag fehlt","Bild fehlt"));
 box.appendChild(el("span","tag",f.answer_mode==="text"?"Freitext":"Multiple Choice"));
 const opts=el("div","optionen");
-if(f.answer_mode==="text")(f.answers.length?f.answers:["(keine richtige Antwort hinterlegt)"]).forEach(t=>opts.appendChild(el("div","klein korrekt","✓ "+t)));
+if(f.answer_mode==="text")(f.answers.length?f.answers.map(a=>f.artist?`${a} – ${f.artist}`:a):["(keine richtige Antwort hinterlegt)"]).forEach(t=>opts.appendChild(el("div","klein korrekt","✓ "+t)));
 else f.options.forEach(o=>opts.appendChild(el("div","klein"+(o.is_correct?" korrekt":""),`${o.is_correct?"✓":"•"} ${o.option_text}`)));
 box.appendChild(opts);
 const b1=el("button","ghost small","Bearbeiten");b1.onclick=()=>bearbeite(f.id);
@@ -233,7 +248,7 @@ liste.appendChild(box);
 
 function formularLeeren(){
 bearbeiteId=null;$("formTitle").textContent="Neue Frage";
-for(const id of["frageText","mediaUrl","imageUrl","mediaDuration","richtigeAntworten","testAntwort","itunesSuche"])$(id).value="";
+for(const id of["artist","frageText","mediaUrl","imageUrl","mediaDuration","richtigeAntworten","testAntwort","itunesSuche"])$(id).value="";
 $("mediaStart").value="0";$("toleranz").value="";$("bildDatei").value="";$("testErgebnis").textContent="";
 [...document.querySelectorAll(".option")].forEach(i=>i.value="");
 document.querySelector('input[name=richtig][value="0"]').checked=true;
@@ -254,7 +269,7 @@ $("imageUrl").value=f.image_url||(f.media_type==="image"?f.media_url||"":"");
 $("mediaStart").value=f.media_start_s??0;
 $("mediaDuration").value=f.media_duration_s??"";
 $("toleranz").value=f.typo_tolerance??"";
-$("richtigeAntworten").value=(f.answers||[]).join("\n");
+$("richtigeAntworten").value=(f.answers||[]).join("\n");$("artist").value=f.artist||"";
 const inputs=[...document.querySelectorAll(".option")];
 f.options.forEach((o,i)=>{if(inputs[i])inputs[i].value=o.option_text});
 const richtig=f.options.findIndex(o=>o.is_correct);
@@ -316,8 +331,9 @@ play.onclick=()=>{const a=el("audio");a.src=t.previewUrl;a.controls=true;a.autop
 const nimm=el("button","small","Übernehmen");
 nimm.onclick=()=>{
 $("mediaType").value="apple";$("mediaUrl").value=t.previewUrl;
-const song=ohneFeat(t.trackName);
-if($("answerMode").value==="text"){if(!$("richtigeAntworten").value.trim())$("richtigeAntworten").value=song}
+const song=$("quizType").value==="music_steps"?songname(t.trackName):ohneFeat(t.trackName);
+if($("quizType").value==="music_steps"){$("richtigeAntworten").value=song;$("artist").value=t.artistName}
+else if($("answerMode").value==="text"){if(!$("richtigeAntworten").value.trim())$("richtigeAntworten").value=song}
 else{const o=document.querySelector(".option");if(!o.value.trim()){o.value=song;document.querySelector('input[name=richtig][value="0"]').checked=true}}
 meldung(`Übernommen: ${song} von ${t.artistName}. Antworten bei Bedarf anpassen (z. B. Künstler statt Song).`,"success");
 };
@@ -326,11 +342,20 @@ row.append(img,info,play,nimm);box.appendChild(row);
 }catch(err){box.replaceChildren(el("p","error",err.message))}
 };
 
+// --- Songraten: jede Stufe probehören ---
+$("stufenProbe").append(...STEP_S.map(s=>{
+const b=el("button","ghost small","▶ "+sek(s));b.type="button";
+b.onclick=async()=>{
+const url=$("mediaUrl").value.trim();if(!url)return meldung("Bitte erst einen Song übernehmen.","error");
+try{await spieleClip(url,Number($("mediaStart").value)||0,s)}catch(e){meldung("Vorschau lässt sich nicht abspielen: "+e.message,"error")}
+};
+return b}));
+
 // --- Probehören mit Start/Länge ---
 $("probehoeren").onclick=()=>{
 const url=$("mediaUrl").value.trim();if(!url)return meldung("Bitte erst eine Musik-Quelle angeben.","error");
 const start=Number($("mediaStart").value)||0;
-const dur=$("quizType").value==="music_steps"?1:Number($("mediaDuration").value)||null;
+const dur=Number($("mediaDuration").value)||null;
 const box=$("probePlayer");box.replaceChildren();
 if($("mediaType").value==="apple"){
 const a=el("audio");a.src=url;a.controls=true;
@@ -367,6 +392,8 @@ if(!text)return meldung("Bitte einen Fragetext eingeben.","error");
 if(modus==="choice"&&optionen.some(o=>!o))return meldung("Bitte alle vier Antworten ausfüllen.","error");
 if(modus==="text"&&!antworten.length)return meldung("Bitte mindestens eine richtige Antwort eintragen.","error");
 if(musik&&!$("mediaUrl").value.trim())return meldung("Bitte eine Musik-Quelle angeben.","error");
+if(typ==="music_steps"&&/youtu\.?be/i.test($("mediaUrl").value))return meldung("Songraten ab 0,1 s geht nur mit iTunes-Vorschauen, YouTube startet dafür zu ungenau.","error");
+if(typ==="music_steps"&&Number($("mediaStart").value)>14)return meldung("Start höchstens bei 14 s, sonst passt die 15-Sekunden-Stufe nicht mehr in die Vorschau.","error");
 if(typ==="image"&&!$("imageUrl").value.trim())return meldung("Bitte ein Bild hochladen oder eine Bild-URL angeben.","error");
 const dauer=$("mediaDuration").value.trim();
 const daten={
@@ -401,7 +428,7 @@ if(r.error)throw r.error;
 const{error:ed}=await supabase.from("question_answers").delete().eq("question_id",id);
 if(ed)throw ed;
 if(modus==="text"){
-const{error:ei}=await supabase.from("question_answers").insert(antworten.map((t,i)=>({question_id:id,answer_text:t,sort_order:i})));
+const{error:ei}=await supabase.from("question_answers").insert(antworten.map((t,i)=>({question_id:id,answer_text:t,sort_order:i,artist:typ==="music_steps"?$("artist").value.trim()||null:null})));
 if(ei)throw ei;
 }
 meldung(bearbeiteId?"Frage aktualisiert.":"Frage angelegt.","success");
@@ -410,7 +437,7 @@ ladeFragen();
 }catch(e){meldung("Fehler: "+e.message,"error")}
 };
 
-$("quizType").onchange=()=>{if($("quizType").value==="music_steps")$("answerMode").value="text";felderAnpassen()};
+$("quizType").onchange=()=>{if($("quizType").value==="music_steps"&&!$("frageText").value.trim())$("frageText").value="Wie heißt dieser Song?";felderAnpassen()};
 $("answerMode").onchange=felderAnpassen;
 felderAnpassen();
 pruefeLogin();
