@@ -344,9 +344,9 @@ textarea{resize:vertical;line-height:1.4}
 .tv #playerStatus li .rank{font-family:var(--display);color:var(--gold);min-width:1.2em;text-align:right}
 .phone .stand{margin:12px 0 0;color:var(--muted);font-weight:700}
 
-/* Songraten ab 0,1 s */
+/* Songraten ab 0,5 s */
 .tv .clip-text{font-family:var(--display);text-transform:uppercase;color:var(--hot);font-size:1.4em;margin-bottom:.6em;letter-spacing:.05em}
-.tv .clip-bar{display:grid;grid-template-columns:1fr 1.4fr 2fr 3.2fr 4.4fr;gap:.35em}
+.tv .clip-bar{display:grid;grid-template-columns:1.4fr 2fr 3.2fr 4.4fr;gap:.35em}
 .tv .clip-bar .seg{position:relative;height:3.2em;border-radius:12px;background:var(--surface-2);overflow:hidden;display:grid;place-items:center;font-weight:800;color:var(--muted)}
 .tv .clip-bar .seg span{position:relative}
 .tv .clip-bar .seg i{position:absolute;inset:0;background:var(--gold);transform:scaleX(0);transform-origin:left}
