@@ -5,65 +5,218 @@ import { songname } from "./songsuche.js";
 // Apple erlaubt ungefähr 20 Abfragen pro Minute
 export const ABSTAND_MS = 3200;
 
-export const STARTLISTE = `Sido
-Bushido
-Haftbefehl
-Kool Savas
-Marteria
-Peter Fox
-Cro
-Casper
-Apache 207
-Capital Bra
-RAF Camora
-Bonez MC
-Gzuz
-Luciano
-Ufo361
-Shirin David
-Badmómzjay
-Loredana
-Juju
-SXTN
-Kontra K
+// Deutschsprachiger Rap von den 90ern bis heute. Die Liste entscheidet auch, was beim Import
+// ohne Nachfrage als Deutschrap gilt.
+export const STARTLISTE = `Advanced Chemistry
+Afrob
+Ahzumjot
+AK Ausserkontrolle
+Al-Gear
+Ali As
+Ali Bumaye
 Alligatoah
-K.I.Z
-Fler
-Farid Bang
-Kollegah
-Xatar
-SSIO
-Schwesta Ewa
-Eko Fresh
-Samy Deluxe
-Beginner
-Fettes Brot
-Die Fantastischen Vier
-Deichkind
+Amewu
+Antifuchs
+Apache 207
+Apsilon
+ASD
+Audio88 & Yassin
 Azad
-Nimo
-Celo & Abdi
-Olexesh
-Veysel
-Summer Cem
-KC Rebell
-Shindy
-Mero
-Eno
-Samra
-Pashanim
-Reezy
-Rin
+Azet
+B-Tight
+Baba Saad
+Badmómzjay
+Bass Sultan Hengzt
 Bausa
-Trettmann
-OG Keemo
-Prinz Pi
-Nina Chuba
-Ski Aggu
-Makko
-01099
+Beginner
+Blokkmonsta
+Blumentopf
+Blumio
+Bonez MC
+Bozza
+Bushido
+Capital Bra
+Capo
+Casper
+Cashmo
+Celo & Abdi
+Chakuza
+Chefket
+Cora E.
+Credibil
+Creutzfeld & Jakob
+Crème de la Crème
+Cro
+Curse
+Das Bo
+D-Flame
+Dardan
+Deichkind
+Dendemann
+Dexter
+Die Fantastischen Vier
+Die Firma
+Die Orsons
+Dynamite Deluxe
+Ebow
+Edgar Wasser
+Eins Zwo
+Eko Fresh
+Eno
+Fard
+Farid Bang
+Fatoni
+Favorite
+Ferris MC
+Fettes Brot
 Finch
-t-low`;
+Fiva
+Fler
+Freundeskreis
+Fünf Sterne deluxe
+Genetikk
+Gringo
+Grim104
+Gzuz
+Haftbefehl
+Haiyti
+Hanybal
+Haze
+Herzog
+Huss und Hodn
+Hustensaft Jüngling
+Jalil
+Jan Delay
+JAW
+Jamule
+Joker Bra
+Joshi Mizu
+Juju
+Juse Ju
+K.I.Z
+Kalim
+Kaas
+Kamp
+Karate Andi
+Kasimir1441
+Katja Krasavice
+KC Rebell
+King Orgasmus One
+Kianush
+Kitty Kat
+Kollegah
+Kontra K
+Kool Savas
+Kurdo
+Kwam.E
+Lance Butters
+LGoony
+Liquit Walker
+Loredana
+Luciano
+LX
+Luvre47
+Main Concept
+Majan
+Majoe
+Makko
+Manuellsen
+Marsimoto
+Marteria
+Massiv
+Massive Töne
+Max Herre
+Maxwell
+MC Bogy
+MC Fitti
+MC Rene
+MC Smook
+Megaloh
+Mero
+Milonair
+Money Boy
+Moqui Marbles
+Morlockk Dilemma
+Moses Pelham
+Motrip
+Mudi
+Mosh36
+Nazar
+Negatiiv OG
+Neonschwarz
+Nate57
+Nico Suave
+Nimo
+Nina Chuba
+Nura
+Olexesh
+OG Keemo
+Olli Banjo
+Olson
+Pashanim
+Pa Sports
+Peter Fox
+Plusmacher
+Prezident
+Prinz Pi
+Prinz Porno
+RAF Camora
+Rapsoul
+Reezy
+Retrogott
+Rin
+Rödelheim Hartreim Projekt
+Samra
+Sabrina Setlur
+Samy Deluxe
+Schwester S.
+Schwesta Ewa
+Sentino
+Sero
+Shacke One
+Shindy
+Shirin David
+Sido
+Sierra Kidd
+Silla
+Ski Aggu
+Snaga & Pillath
+Sookee
+Spezializtz
+SSIO
+Stieber Twins
+Summer Cem
+SXTN
+Sylabil Spill
+Symba
+t-low
+Tarek K.I.Z
+Taktloss
+Tefla & Jaleel
+Tiavo
+Toni-L
+Toony
+Torch
+Trailerpark
+Trettmann
+Tua
+Ufo361
+Vega
+Veysel
+Waving the Guns
+Westberlin Maskulin
+Xatar
+XAVAS
+Yassin
+Yung Hurn
+Zugezogen Maskulin
+Zuna
+01099
+102 Boyz
+187 Strassenbande
+257ers
+3Plusss
+Absztrakkt`;
 
 export function norm(t) {
   return (t || "").toLowerCase()
@@ -71,6 +224,8 @@ export function norm(t) {
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, " ").trim();
 }
+
+const teile = name => (name || "").split(/,|;|&|\bfeat\.?|\bft\.?|\bx\b|\bund\b/i).map(norm).filter(Boolean);
 
 // "Künstler" = beliebteste Songs, "Künstler - Titel" = genau dieser Song
 export function leseZeilen(text) {
@@ -90,7 +245,7 @@ export function leseZeilen(text) {
 
 export function suchUrl(zeile) {
   const p = new URLSearchParams({
-    term: zeile.titel ? `${zeile.kuenstler} ${zeile.titel}` : zeile.kuenstler,
+    term: zeile.titel ? `${zeile.kuenstler.split(/[,;]/)[0]} ${titelKurz(zeile.titel)}` : zeile.kuenstler,
     media: "music", entity: "song", country: "DE", limit: zeile.titel ? "25" : "200",
   });
   if (!zeile.titel) p.set("attribute", "artistTerm");
@@ -105,28 +260,65 @@ function ohneGast(t) {
     .trim();
 }
 // Songname in derselben Schreibweise wie in der Songsuche auf dem Handy
-export function titelKurz(t) { return songname(ohneGast(t)); }
+// "Song - SaMTV Unplugged" -> "Song"
+export function titelKurz(t) {
+  return songname(ohneGast(t).replace(/\s+-\s+[^-]*\b(unplugged|original|remix|live|extended|präsentiert)\b.*$/i, ""));
+}
 
 const ZUSATZ = /[([-].*\b(remix|rmx|live|instrumental|karaoke|sped up|slowed|nightcore|akustik|acoustic|unplugged|orchester|mixed|a cappella|acapella)\b/i;
 const KEIN_SONG = /\b(skit|intro|outro|interlude|snippet|karaoke|instrumental)\b/i;
 
+
 function passtKuenstler(track, kuenstler) {
   const ziel = norm(kuenstler);
-  if (norm(track.artistName) === ziel) return true;
-  return (track.artistName || "").split(/,|&|\bfeat\.?|\bx\b|\bund\b/i).some(t => norm(t) === ziel);
+  return norm(track.artistName) === ziel || teile(track.artistName).includes(ziel);
+}
+
+// Spotify nennt oft alle Beteiligten ("Sido, Apache 207"), iTunes nur einen: ein gemeinsamer Name reicht
+function teiltKuenstler(track, kuenstler) {
+  if (passtKuenstler(track, kuenstler)) return true;
+  const da = teile(track.artistName);
+  return teile(kuenstler).some(k => da.includes(k) || k === norm(track.artistName));
 }
 
 export function schluessel(titel, kuenstler) {
-  const erster = (kuenstler || "").split(/,|&/)[0];
+  const erster = (kuenstler || "").split(/,|;|&/)[0];
   return norm(titelKurz(titel)) + "|" + norm(erster);
 }
 
-// Es gibt Künstler mit gleichem Namen: gemeint ist der mit den meisten Treffern
+const RAP = /hip-hop|rap|dirty south/i;
+const istRap = t => RAP.test(t.primaryGenreName || "");
+
+// Es gibt Künstler mit gleichem Namen: gemeint ist der mit den meisten Rap-Titeln, null wenn keiner rappt
 export function kuenstlerId(ergebnisse, kuenstler) {
   const zahl = new Map();
   for (const t of ergebnisse || [])
-    if (t.artistId && norm(t.artistName) === norm(kuenstler)) zahl.set(t.artistId, (zahl.get(t.artistId) || 0) + 1);
+    if (t.artistId && istRap(t) && norm(t.artistName) === norm(kuenstler)) zahl.set(t.artistId, (zahl.get(t.artistId) || 0) + 1);
   return [...zahl].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}
+
+// Künstler der Liste, bei "Celo & Abdi" auch jeder einzeln
+const DEUTSCHRAP = new Set(STARTLISTE.split("\n").flatMap(k => [norm(k), ...teile(k)]));
+const DE_WORT = /\b(der|die|das|den|dem|ein|eine|ich|du|er|wir|ihr|sie|mein|dein|nicht|kein|und|oder|mit|von|zu|im|am|auf|ist|bin|bist|wie|was|wenn|nur|so)\b/;
+const EN_WORT = /\b(the|you|your|my|me|i|we|are|is|it|this|that|with|love|don t|can t|i m|of|and|to|for|on|in|no|never|when|what)\b/g;
+
+// Sprache kennt iTunes nicht. Auffällig sind fremde Schriftzeichen, Sprachfassungen und rein englische Titel
+export function fremdsprachig(titel) {
+  if (/[ğışçİŞÇĞ]|[\u0370-\u03ff\u0400-\u04ff\u0590-\u06ff]/.test(titel)) return true;
+  if (/\b(english|englisch|turkish|türkisch|french|spanish|international)\b/i.test(titel)) return true;
+  const n = norm(titel);
+  return !DE_WORT.test(n) && (n.match(EN_WORT) || []).length >= 2;
+}
+
+// "ja" = deutscher Rap, "pruefen" = Mensch muss entscheiden, "nein" = kein Rap
+export function deutschrap(track, id) {
+  const namen = teile(track.artistName), ganz = norm(track.artistName);
+  const bekannt = DEUTSCHRAP.has(ganz) || DEUTSCHRAP.has(namen[0]);
+  // gleicher Künstler wie die Rap-Titel: auch seine Pop-Songs zählen
+  const rap = istRap(track) || (id && track.artistId === id);
+  if (!rap) return bekannt || namen.some(n => DEUTSCHRAP.has(n)) ? "pruefen" : "nein";
+  if (fremdsprachig(track.trackName)) return "pruefen";
+  return bekannt || namen.some(n => DEUTSCHRAP.has(n)) ? "ja" : "pruefen";
 }
 
 // Alle Songs eines Künstlers, falls die Suche zu wenig Brauchbares liefert
@@ -134,31 +326,64 @@ export function lookupUrl(id) {
   return "https://itunes.apple.com/lookup?" + new URLSearchParams({ id, entity: "song", country: "DE", limit: "200" });
 }
 
+function alsSong(t, id) {
+  return {
+    deutschrap: deutschrap(t, id),
+    titel: titelKurz(t.trackName), langtitel: ohneGast(t.trackName), kuenstler: t.artistName, album: t.collectionName || "",
+    jahr: Number((t.releaseDate || "").slice(0, 4)) || null,
+    previewUrl: t.previewUrl, bild: t.artworkUrl100 || t.artworkUrl60 || "", link: t.trackViewUrl || "",
+    zensiert: t.trackExplicitness === "cleaned",
+  };
+}
+const brauchbar = t => t.previewUrl && t.trackName && /^https:\/\/[^/]+\.apple\.com\//.test(t.previewUrl) && norm(titelKurz(t.trackName));
+const sonderfassung = titel => ZUSATZ.test(titel) || KEIN_SONG.test(titel);
+
 // Macht aus einer iTunes-Antwort höchstens `max` brauchbare Songs, Reihenfolge wie von Apple geliefert
 export function waehleSongs(ergebnisse, zeile, max) {
   const songs = new Map(), id = kuenstlerId(ergebnisse, zeile.kuenstler);
   for (const t of ergebnisse || []) {
-    if (!t.previewUrl || !t.trackName) continue;
-    if (!/^https:\/\/[^/]+\.apple\.com\//.test(t.previewUrl)) continue;
-    if (!passtKuenstler(t, zeile.kuenstler)) continue;
-    if (id && t.artistId !== id && norm(t.artistName) === norm(zeile.kuenstler)) continue;
-    const titel = titelKurz(t.trackName);
-    if (!norm(titel)) continue;
-    if (zeile.titel) {
-      if (norm(titel) !== norm(titelKurz(zeile.titel))) continue;
-    } else if (ZUSATZ.test(t.trackName) || KEIN_SONG.test(t.trackName)) continue;
-    const song = {
-      titel, langtitel: ohneGast(t.trackName), kuenstler: t.artistName, album: t.collectionName || "",
-      jahr: Number((t.releaseDate || "").slice(0, 4)) || null,
-      previewUrl: t.previewUrl, bild: t.artworkUrl100 || t.artworkUrl60 || "", link: t.trackViewUrl || "",
-      zensiert: t.trackExplicitness === "cleaned",
-    };
-    const key = schluessel(titel, t.artistName);
-    const alt = songs.get(key);
+    if (!brauchbar(t) || sonderfassung(t.trackName) || !passtKuenstler(t, zeile.kuenstler)) continue;
+    if (t.artistId !== id && norm(t.artistName) === norm(zeile.kuenstler)) continue;
+    const song = alsSong(t, id), key = schluessel(song.titel, song.kuenstler), alt = songs.get(key);
+    if (song.deutschrap === "nein") continue;
     // unzensierte Fassung gewinnt, behält aber den Platz in der Reihenfolge
     if (!alt || (alt.zensiert && !song.zensiert)) songs.set(key, song);
   }
-  return [...songs.values()].slice(0, zeile.titel ? 1 : max);
+  return [...songs.values()].slice(0, max);
+}
+
+// Sucht einen bestimmten Titel in einer iTunes-Antwort. Ist ein Remix oder Live-Mitschnitt gemeint,
+// zuerst genau diese Fassung, sonst das Original.
+export function findeTitel(ergebnisse, kuenstler, titel) {
+  const eng = t => norm(t).replace(/ /g, "");
+  const kurz = eng(titelKurz(titel)), ganz = eng(ohneGast(titel)), sonder = sonderfassung(titel);
+  const id = kuenstlerId(ergebnisse, kuenstler.split(/[,;]/)[0]);
+  const rang = t => {
+    const s = sonderfassung(t.trackName);
+    if (sonder && eng(ohneGast(t.trackName)) === ganz) return 0;
+    return s ? -1 : eng(titelKurz(t.trackName)) === kurz ? 1 : -1;
+  };
+  const wert = { ja: 0, pruefen: 1, nein: 2 };
+  return (ergebnisse || [])
+    .filter(t => brauchbar(t) && teiltKuenstler(t, kuenstler) && rang(t) >= 0)
+    .map(t => ({ rang: rang(t), song: alsSong(t, id) }))
+    .sort((a, b) => a.rang - b.rang || wert[a.song.deutschrap] - wert[b.song.deutschrap] || a.song.zensiert - b.song.zensiert)[0]?.song ?? null;
+}
+
+// Plant die Abfragen. Ab 3 Titeln desselben Künstlers reicht zuerst eine gemeinsame Abfrage,
+// nur was dort fehlt, wird danach einzeln gesucht.
+export function planeAbfragen(zeilen) {
+  const titel = new Map(), plan = [];
+  for (const z of zeilen) {
+    if (!z.titel) { plan.push({ kuenstler: z.kuenstler }); continue; }
+    const erster = z.kuenstler.split(/[,;]/)[0].trim(), key = norm(erster);
+    if (!titel.has(key)) titel.set(key, { kuenstler: erster, gruppe: [] });
+    titel.get(key).gruppe.push(z);
+  }
+  for (const g of titel.values())
+    if (g.gruppe.length >= 3) plan.push(g);
+    else plan.push(...g.gruppe);
+  return plan;
 }
 
 // Datensätze für questions und question_answers (Songraten ab 0,1 s)

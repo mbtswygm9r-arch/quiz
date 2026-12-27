@@ -15,7 +15,7 @@
 <nav><a href="admin.html">← Zum Backoffice</a></nav>
 </header>
 <h1>Songs importieren</h1>
-<p class="muted">Sucht viele Songs auf einmal bei iTunes und legt sie als Musikfragen mit 30-Sekunden-Hörprobe an.</p>
+<p class="muted">Sucht viele Songs auf einmal bei iTunes und legt sie als Musikfragen mit 30-Sekunden-Hörprobe an. Nur deutschsprachiger Rap: Was kein Rap ist, fällt weg, Zweifelsfälle sind markiert und nicht angehakt.</p>
 
 <section id="keinLogin" class="card hidden"><p>Bitte zuerst im <a href="admin.html">Backoffice</a> als Admin anmelden und dann diese Seite neu laden.</p></section>
 
@@ -24,9 +24,11 @@
 <label for="eingabe">Künstler oder „Künstler - Titel“, eine Zeile pro Eintrag</label>
 <textarea id="eingabe" rows="10" placeholder="Sido&#10;Haftbefehl - Chabos wissen wer der Babo ist"></textarea>
 <label for="max">Songs pro Künstler</label>
-<input id="max" type="number" min="1" max="50" value="5">
+<input id="max" type="number" min="1" max="100" value="10">
+<p class="klein">Lange Listen sind kein Problem: Du kannst jederzeit stoppen, die Seite schließen und später weitermachen.</p>
+<progress id="balken" class="hidden" max="1" value="0"></progress>
 <div class="actions">
-<button id="suchen">Songs suchen</button><button id="startliste" class="ghost">Deutschrap-Liste einfügen</button><button id="stopp" class="ghost hidden">Stopp</button>
+<button id="suchen">Songs suchen</button><button id="startliste" class="ghost">Deutschrap-Liste einfügen</button><button id="playlist" class="ghost">Playlist 90er-2000er einfügen</button><button id="weiter" class="hidden">Fortsetzen</button><button id="stopp" class="ghost hidden">Stopp</button>
 </div>
 <p id="status" role="status"></p>
 <p id="fehlend" class="klein"></p>
@@ -37,6 +39,7 @@
 <p class="klein">Häkchen entfernen, was nicht ins Quiz soll. Hörproben: provided courtesy of iTunes.</p>
 <audio id="player" controls class="hidden"></audio>
 <div class="actions"><button id="alle" class="ghost small">Alle</button><button id="keine" class="ghost small">Keine</button></div>
+<label id="nurPruefenZeile" class="treffer hidden"><input id="nurPruefen" type="checkbox"> <span id="pruefText"></span></label>
 <div id="treffer"></div>
 <div class="actions" style="margin-top:16px"><button id="speichern">Speichern</button></div>
 <p id="meldung" role="status"></p>
@@ -46,12 +49,16 @@
 
 <script type="module">
 import{createClient}from"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import{ABSTAND_MS,STARTLISTE,leseZeilen,suchUrl,waehleSongs,kuenstlerId,lookupUrl,schluessel,alsFrage}from"./assets/song-import.js";
+import{ABSTAND_MS,STARTLISTE,leseZeilen,suchUrl,waehleSongs,findeTitel,planeAbfragen,kuenstlerId,lookupUrl,schluessel,alsFrage}from"./assets/song-import.js";
 // gleiche Anmeldung wie admin.html
 const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT",{auth:{storageKey:"quiz-admin-auth"}});
 const $=id=>document.getElementById(id);
 const warte=ms=>new Promise(r=>setTimeout(r,ms));
-let songs=[],bekannt=new Set(),laeuft=false,gestoppt=false;
+// Der ganze Import-Stand: überlebt Neuladen und Schließen der Seite
+const SPEICHER="quiz_song_import";
+let stand=null,bekannt=new Set(),laeuft=false,gestoppt=false;
+const zeilen=new Map();
+function merken(){try{stand?localStorage.setItem(SPEICHER,JSON.stringify(stand)):localStorage.removeItem(SPEICHER)}catch{/* voll oder gesperrt: dann ohne Fortsetzen */}}
 
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n}
 function text(id,t,cls=""){$(id).textContent=t;$(id).className=cls}
@@ -60,13 +67,23 @@ async function start(){
 const{data:{session}}=await supabase.auth.getSession();
 const{data:istAdmin}=session&&!session.user.is_anonymous?await supabase.rpc("is_admin"):{data:false};
 $(istAdmin?"bereich":"keinLogin").classList.remove("hidden");
+if(!istAdmin)return;
+try{stand=JSON.parse(localStorage.getItem(SPEICHER))}catch{}
+if(!stand)return;
+$("eingabe").value=stand.eingabe;$("max").value=stand.max;
+stand.songs.forEach(zeige);knoepfe();
+text("status",stand.pos<stand.plan.length?`Letzter Import: ${stand.pos} von ${stand.plan.length} Abfragen erledigt.`:`Letzter Import: ${stand.songs.length} Songs noch nicht gespeichert.`);
 }
 
-// Hörproben-Adressen, die es schon als Frage gibt
+// Songs, die es schon als Frage gibt: gleiche Hörprobe oder gleicher Titel vom gleichen Künstler
 async function ladeBekannte(){
 const{data,error}=await supabase.rpc("admin_questions");
 if(error)throw error;
-bekannt=new Set((data||[]).map(f=>f.media_url).filter(Boolean));
+bekannt=new Set();
+for(const f of data||[]){
+if(f.media_url)bekannt.add(f.media_url);
+if(f.artist)for(const a of f.answers||[])bekannt.add(schluessel(a,f.artist));
+}
 }
 
 async function frageItunes(url){
@@ -75,77 +92,126 @@ if(!r.ok)throw new Error("iTunes antwortet mit "+r.status);
 return(await r.json()).results||[];
 }
 
-// Bremst iTunes (Abfragegrenze), eine Minute warten und einmal wiederholen
+// Bremst iTunes (Abfragegrenze), 1, 2 und 4 Minuten warten. null = aufgegeben oder gestoppt
+let letzte=0;
 async function mitPause(url,name){
-try{return await frageItunes(url)}catch{
-text("status",`iTunes bremst gerade. Weiter mit ${name} in einer Minute …`);
-for(let i=0;i<60&&!gestoppt;i++)await warte(1000);
+for(const minuten of[1,2,4,0]){
+await warte(Math.max(0,letzte+ABSTAND_MS-Date.now()));
 if(gestoppt)return null;
-try{return await frageItunes(url)}catch{return null}
+letzte=Date.now();
+try{return await frageItunes(url)}catch{
+if(!minuten)return null;
+text("status",`iTunes bremst gerade. Weiter mit ${name} in ${minuten} ${minuten===1?"Minute":"Minuten"} …`);
+for(let i=0;i<minuten*60&&!gestoppt;i++)await warte(1000);
+}
 }
 }
 
-async function suche(){
-const zeilen=leseZeilen($("eingabe").value);
-if(!zeilen.length)return text("status","Bitte mindestens einen Künstler eintragen.","error");
-const max=Math.min(50,Math.max(1,Number($("max").value)||5));
-laeuft=true;gestoppt=false;songs=[];$("treffer").replaceChildren();text("fehlend","","klein");text("meldung","");
-$("suchen").disabled=true;$("speichern").disabled=true;$("stopp").classList.remove("hidden");
-const ohne=[],fehler=[],keys=new Set();let schonDa=0,fertig=0;
+// Eine Abfrage aus dem Plan. Liefert false, wenn iTunes nicht mehr antwortet
+async function erledige(a){
+const name=a.titel?`${a.kuenstler} - ${a.titel}`:a.kuenstler;
+const n=stand.plan.length-stand.pos;
+text("status",`Abfrage ${stand.pos+1} von ${stand.plan.length}: ${name} · ${stand.songs.length} Songs · noch etwa ${Math.ceil(n*ABSTAND_MS/60000)} min`);
+$("balken").value=stand.pos/stand.plan.length;
+let roh=await mitPause(suchUrl(a),name);
+if(!roh)return false;
+if(a.titel){
+const s=findeTitel(roh,a.kuenstler,a.titel);
+s?nimm(s):stand.ohne.push(name);
+}else if(a.gruppe){
+const fehlt=a.gruppe.filter(z=>{const s=findeTitel(roh,z.kuenstler,z.titel);if(s)nimm(s);return!s});
+stand.plan.push(...fehlt);
+}else{
+let gefunden=waehleSongs(roh,a,stand.max);
+const id=gefunden.length<stand.max&&kuenstlerId(roh,a.kuenstler);
+if(id){
+const mehr=await mitPause(lookupUrl(id),name);
+if(!mehr)return false;
+gefunden=waehleSongs([...roh,...mehr],a,stand.max);
+}
+if(!gefunden.length)stand.ohne.push(name);
+gefunden.forEach(nimm);
+}
+return true;
+}
+
+function nimm(s){
+if(s.deutschrap==="nein"){stand.keinRap.push(`${s.kuenstler} - ${s.titel}`);return}
+const k=schluessel(s.titel,s.kuenstler);
+if(bekannt.has(s.previewUrl)||bekannt.has(k)){stand.schonDa++;return}
+if(zeilen.has(k))return;
+s.key=k;s.gewaehlt=s.deutschrap==="ja";stand.songs.push(s);zeige(s);
+}
+
+function neuerImport(){
+const liste=leseZeilen($("eingabe").value);
+if(!liste.length)return text("status","Bitte mindestens einen Künstler eintragen.","error");
+if(stand?.songs.length&&!confirm(`${stand.songs.length} gefundene Songs sind noch nicht gespeichert. Verwerfen und neu suchen?`))return;
+const max=Math.min(100,Math.max(1,Number($("max").value)||10));
+stand={eingabe:$("eingabe").value,max,plan:planeAbfragen(liste),pos:0,songs:[],ohne:[],keinRap:[],schonDa:0};
+zeilen.clear();$("treffer").replaceChildren();text("meldung","");
+laufe();
+}
+
+async function laufe(){
+laeuft=true;gestoppt=false;knoepfe();
+let blockiert=false;
 try{
 await ladeBekannte();
-for(const z of zeilen){
+while(stand.pos<stand.plan.length&&!gestoppt){
+const a=stand.plan[stand.pos];
+if(!await erledige(a)){
 if(gestoppt)break;
-if(fertig)await warte(ABSTAND_MS);
-if(gestoppt)break;
-const name=z.titel?`${z.kuenstler} - ${z.titel}`:z.kuenstler;
-text("status",`${fertig+1} von ${zeilen.length}: ${name} …`);
-const roh=await mitPause(suchUrl(z),name);fertig++;
-if(!roh){if(!gestoppt)fehler.push(name);continue}
-let gefunden=waehleSongs(roh,z,max);
-const id=!z.titel&&gefunden.length<max&&kuenstlerId(roh,z.kuenstler);
-if(id&&!gestoppt){
-await warte(ABSTAND_MS);
-const mehr=await mitPause(lookupUrl(id),name);
-if(mehr)gefunden=waehleSongs([...roh,...mehr],z,max);
+blockiert=true;
+// scheitert dieselbe Abfrage auch nach dem Fortsetzen, liegt es an ihr: überspringen
+if(stand.hing!==stand.pos){stand.hing=stand.pos;break}
+stand.ohne.push(a.titel?`${a.kuenstler} - ${a.titel}`:a.gruppe?`${a.kuenstler} (${a.gruppe.length} Titel)`:a.kuenstler);
+stand.pos++;merken();break;
 }
-if(!gefunden.length)ohne.push(name);
-for(const s of gefunden){
-const k=schluessel(s.titel,s.kuenstler);
-if(bekannt.has(s.previewUrl)){schonDa++;continue}
-if(keys.has(k))continue;
-keys.add(k);songs.push(s);zeige(s);
+stand.pos++;merken();
 }
-}
-text("status",`${gestoppt?"Gestoppt":"Fertig"}: ${songs.length} neue Songs${schonDa?`, ${schonDa} waren schon im Quiz`:""}.`,"success");
-text("fehlend",[ohne.length?"Nichts gefunden für: "+ohne.join(", "):"",fehler.length?"Nicht abgefragt: "+fehler.join(", "):""].filter(Boolean).join(" · "),"klein");
+const wie=blockiert?"iTunes antwortet gerade nicht. Später auf „Fortsetzen“ klicken":gestoppt?"Gestoppt":"Fertig";
+text("status",`${wie}: ${stand.songs.length} neue Songs${stand.schonDa?`, ${stand.schonDa} waren schon im Quiz`:""}.`,blockiert?"error":"success");
 }catch(e){text("status","Fehler: "+e.message,"error")}
-laeuft=false;$("suchen").disabled=false;$("stopp").classList.add("hidden");zaehle();
+laeuft=false;merken();knoepfe();
+}
+
+function knoepfe(){
+const offen=stand&&stand.pos<stand.plan.length;
+$("suchen").disabled=laeuft;
+$("weiter").classList.toggle("hidden",laeuft||!offen);
+$("stopp").classList.toggle("hidden",!laeuft);
+$("balken").classList.toggle("hidden",!offen);
+if(offen)$("balken").value=stand.pos/stand.plan.length;
+text("fehlend",stand?[stand.ohne.length?`Nicht gefunden (${stand.ohne.length}): ${stand.ohne.join(", ")}`:"",stand.keinRap.length?`Kein Rap (${stand.keinRap.length}): ${stand.keinRap.join(", ")}`:""].filter(Boolean).join(" · "):"","klein");
+zaehle();
 }
 
 function zeige(s){
 $("trefferKarte").classList.remove("hidden");
 const row=el("label","treffer");
-const box=el("input");box.type="checkbox";box.checked=true;box.style.width="auto";box.onchange=()=>{s.gewaehlt=box.checked;zaehle()};
-s.gewaehlt=true;s.box=box;
-const img=el("img");img.src=s.bild;img.alt="";img.loading="lazy";
+const box=el("input");box.type="checkbox";box.checked=s.gewaehlt;box.onchange=()=>{s.gewaehlt=box.checked;zaehle();if(!laeuft)merken()};
+const img=el("img");img.loading="lazy";img.src=s.bild;img.alt="";
 const info=el("div","info");info.append(el("b",null,s.titel),el("span","klein",[s.kuenstler,s.album,s.jahr].filter(Boolean).join(" · ")));
+if(s.deutschrap==="pruefen"){row.classList.add("pruefen");info.append(el("span","tag fehlt","Deutschrap?"))}
 const play=el("button","ghost small","▶");play.type="button";play.setAttribute("aria-label",`${s.titel} anhören`);
 play.onclick=e=>{e.preventDefault();$("player").classList.remove("hidden");$("player").src=s.previewUrl;$("player").play()};
 row.append(box,img,info,play);
 if(/^https:\/\//.test(s.link)){const a=el("a","klein","iTunes");a.href=s.link;a.target="_blank";a.rel="noopener";row.append(a)}
-$("treffer").appendChild(row);zaehle();
+$("treffer").appendChild(row);zeilen.set(s.key,{row,box});zaehle();
 }
 function zaehle(){
-const n=songs.filter(s=>s.gewaehlt).length;
-$("anzahl").textContent=songs.length;
+const n=stand?stand.songs.filter(s=>s.gewaehlt).length:0;
+const p=stand?stand.songs.filter(s=>s.deutschrap==="pruefen").length:0;
+$("nurPruefenZeile").classList.toggle("hidden",!p);$("pruefText").textContent=`Nur Zweifelsfälle zeigen (${p})`;
+$("anzahl").textContent=stand?.songs.length??0;
 $("speichern").textContent=`${n} Songs speichern`;$("speichern").disabled=laeuft||!n;
 }
-function alle(an){for(const s of songs){s.gewaehlt=an;s.box.checked=an}zaehle()}
+function alle(an){for(const s of stand.songs){if($("nurPruefen").checked&&s.deutschrap!=="pruefen")continue;s.gewaehlt=an;zeilen.get(s.key).box.checked=an}zaehle();if(!laeuft)merken()}
 
 async function speichere(){
-const wahl=songs.filter(s=>s.gewaehlt);if(!wahl.length)return;
-$("speichern").disabled=$("suchen").disabled=true;let gespeichert=0;
+const wahl=stand.songs.filter(s=>s.gewaehlt);if(!wahl.length)return;
+laeuft=true;knoepfe();$("stopp").classList.add("hidden");let gespeichert=0;
 try{
 for(let i=0;i<wahl.length;i+=50){
 const teil=wahl.slice(i,i+50),daten=teil.map(s=>alsFrage(s,crypto.randomUUID()));
@@ -158,16 +224,27 @@ await supabase.from("questions").delete().in("id",daten.map(d=>d.frage.id));
 throw ea;
 }
 gespeichert+=teil.length;
-for(const s of teil){s.box.closest(".treffer").remove();songs.splice(songs.indexOf(s),1)}
+const weg=new Set(teil);stand.songs=stand.songs.filter(s=>!weg.has(s));merken();
+for(const s of teil)zeilen.get(s.key).row.remove();
 text("meldung",`${gespeichert} von ${wahl.length} gespeichert …`);
 }
 text("meldung",`${gespeichert} Songs gespeichert. Du findest sie im Backoffice.`,"success");
 }catch(e){text("meldung",`${gespeichert} gespeichert, dann Fehler: ${e.message}`,"error")}
-$("suchen").disabled=false;zaehle();
+laeuft=false;
+if(stand.pos>=stand.plan.length&&!stand.songs.length){stand=null;merken()}
+knoepfe();
 }
 
-$("suchen").onclick=suche;
-$("startliste").onclick=()=>{$("eingabe").value=STARTLISTE};
+$("suchen").onclick=neuerImport;
+$("weiter").onclick=laufe;
+// Listen werden angehängt, damit sich mehrere in einem Lauf importieren lassen
+const anhaengen=t=>{$("eingabe").value=[$("eingabe").value.trim(),t.trim()].filter(Boolean).join("\n")};
+$("startliste").onclick=()=>anhaengen(STARTLISTE);
+$("playlist").onclick=async()=>{
+const r=await fetch("assets/listen/deutschrap-90er-2000er.txt");
+r.ok?anhaengen(await r.text()):text("status","Playlist konnte nicht geladen werden.","error");
+};
+$("nurPruefen").onchange=()=>$("treffer").classList.toggle("nur-pruefen",$("nurPruefen").checked);
 $("stopp").onclick=()=>{gestoppt=true;text("status","Stoppe …")};
 $("alle").onclick=()=>alle(true);$("keine").onclick=()=>alle(false);
 $("speichern").onclick=speichere;
