@@ -310,7 +310,7 @@ function passtKuenstler(track, kuenstler) {
 const ALIAS = { "absolute beginner": "beginner" };
 
 // Spotify nennt oft alle Beteiligten ("Sido, Apache 207"), iTunes nur einen: ein gemeinsamer Name reicht
-function teiltKuenstler(track, kuenstler) {
+export function teiltKuenstler(track, kuenstler) {
   if (passtKuenstler(track, kuenstler)) return true;
   if (ALIAS[norm(track.artistName)] === norm(kuenstler)) return true;
   const da = teile(track.artistName);

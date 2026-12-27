@@ -384,3 +384,18 @@ textarea{resize:vertical;line-height:1.4}
 .mix-zeile button{margin:0;padding:.35em .75em;font-size:1em;box-shadow:none;background:var(--surface-2);color:var(--text)}
 .mix-zeile input{width:3.2em;margin:0;padding:.4em .2em;text-align:center;font-weight:800;font-size:1em;appearance:textfield;-moz-appearance:textfield}
 .mix-zeile input::-webkit-inner-spin-button{appearance:none;margin:0}
+
+/* Schwierigkeit beim Songraten */
+[data-level="1"]{--lv:#2ee59d}
+[data-level="2"]{--lv:#ffd23f}
+[data-level="3"]{--lv:#ff8a3d}
+[data-level="4"]{--lv:#ff5d6c}
+[data-level="5"]{--lv:#b07cff}
+#levelWahl{grid-column:1/-1}
+.levels{gap:.4em}
+.levels span{color:var(--lv);padding:.45em .8em}
+.levels small{margin-left:.45em;font-weight:600;font-size:.75em;opacity:.75}
+.choices.levels input:checked+span{background:var(--lv);border-color:var(--lv);color:#12121a}
+.levels input:disabled+span{opacity:.35;cursor:default}
+#levelInfo{color:var(--lv);border-color:var(--lv)}
+.tag[data-level]:not([data-level=""]){color:var(--lv);border-color:var(--lv)}
