@@ -28,7 +28,7 @@
 <p class="klein">Lange Listen sind kein Problem: Du kannst jederzeit stoppen, die Seite schließen und später weitermachen.</p>
 <progress id="balken" class="hidden" max="1" value="0"></progress>
 <div class="actions">
-<button id="suchen">Songs suchen</button><button id="startliste" class="ghost">Deutschrap-Liste einfügen</button><button id="playlist" class="ghost">Playlist 90er-2000er einfügen</button><button id="weiter" class="hidden">Fortsetzen</button><button id="stopp" class="ghost hidden">Stopp</button>
+<button id="suchen">Songs suchen</button><button id="startliste" class="ghost">Deutschrap-Liste einfügen</button><button id="klassiker" class="ghost">Klassiker 90er/2000er einfügen</button><button id="weiter" class="hidden">Fortsetzen</button><button id="stopp" class="ghost hidden">Stopp</button>
 </div>
 <p id="status" role="status"></p>
 <p id="fehlend" class="klein"></p>
@@ -240,9 +240,9 @@ $("weiter").onclick=laufe;
 // Listen werden angehängt, damit sich mehrere in einem Lauf importieren lassen
 const anhaengen=t=>{$("eingabe").value=[$("eingabe").value.trim(),t.trim()].filter(Boolean).join("\n")};
 $("startliste").onclick=()=>anhaengen(STARTLISTE);
-$("playlist").onclick=async()=>{
-const r=await fetch("assets/listen/deutschrap-90er-2000er.txt");
-r.ok?anhaengen(await r.text()):text("status","Playlist konnte nicht geladen werden.","error");
+$("klassiker").onclick=async()=>{
+const r=await fetch("assets/listen/deutschrap-klassiker.txt");
+r.ok?anhaengen(await r.text()):text("status","Liste konnte nicht geladen werden.","error");
 };
 $("nurPruefen").onchange=()=>$("treffer").classList.toggle("nur-pruefen",$("nurPruefen").checked);
 $("stopp").onclick=()=>{gestoppt=true;text("status","Stoppe …")};

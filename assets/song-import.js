@@ -216,7 +216,40 @@ Zuna
 187 Strassenbande
 257ers
 3Plusss
-Absztrakkt`;
+Absztrakkt
+Tic Tac Toe
+Thomas D
+Fischmob
+Seeed
+Skero
+A.I.D.S.
+Sonny Black
+Hausmarke
+RAG
+Spax
+Metrickz
+Der Wolf
+Deine Lieblingsrapper
+Too Strong
+M.O.R.
+ABS
+Berlins Most Wanted
+Sun Diego
+SpongeBOZZ
+Alpa Gun
+Kinderzimmer Productions
+Der Tobi & das Bo
+Jonesmann
+Fresh Familee
+Kay One
+Nyze
+DJ Tomekk
+KitschKrieg
+Umse
+Doppelkopf
+Weekend
+Coup
+Frauenarzt`;
 
 export function norm(t) {
   return (t || "").toLowerCase()
