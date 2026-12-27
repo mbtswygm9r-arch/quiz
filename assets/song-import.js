@@ -307,9 +307,13 @@ function passtKuenstler(track, kuenstler) {
   return norm(track.artistName) === ziel || teile(track.artistName).includes(ziel);
 }
 
+// Frühere Namen, unter denen iTunes die alten Alben führt
+const ALIAS = { "absolute beginner": "beginner" };
+
 // Spotify nennt oft alle Beteiligten ("Sido, Apache 207"), iTunes nur einen: ein gemeinsamer Name reicht
 function teiltKuenstler(track, kuenstler) {
   if (passtKuenstler(track, kuenstler)) return true;
+  if (ALIAS[norm(track.artistName)] === norm(kuenstler)) return true;
   const da = teile(track.artistName);
   return teile(kuenstler).some(k => da.includes(k) || k === norm(track.artistName));
 }
@@ -331,7 +335,7 @@ export function kuenstlerId(ergebnisse, kuenstler) {
 }
 
 // Künstler der Liste, bei "Celo & Abdi" auch jeder einzeln
-const DEUTSCHRAP = new Set(STARTLISTE.split("\n").flatMap(k => [norm(k), ...teile(k)]));
+const DEUTSCHRAP = new Set([...STARTLISTE.split("\n"), "Absolute Beginner"].flatMap(k => [norm(k), ...teile(k)]));
 const DE_WORT = /\b(der|die|das|den|dem|ein|eine|ich|du|er|wir|ihr|sie|mein|dein|nicht|kein|und|oder|mit|von|zu|im|am|auf|ist|bin|bist|wie|was|wenn|nur|so)\b/;
 const EN_WORT = /\b(the|you|your|my|me|i|we|are|is|it|this|that|with|love|don t|can t|i m|of|and|to|for|on|in|no|never|when|what)\b/g;
 
