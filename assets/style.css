@@ -322,6 +322,19 @@ body.phone{font-size:17px}
 .phone #options button.chosen{border-color:var(--text)}
 .phone #options button:disabled{opacity:.55}
 .phone #options button.chosen:disabled{opacity:1}
+/* Zeitleiste: Songs mit Jahr, dazwischen die Knöpfe zum Einsortieren */
+.phone #options.zeitleiste{gap:7px}
+.phone #options.zeitleiste button{--opt:var(--gold);min-height:48px;padding:4px 10px;font-size:1.05rem}
+.phone #options.zeitleiste button::before{width:32px;height:32px}
+.phone .zeitleiste .karte{display:flex;align-items:center;gap:14px;padding:7px 14px;border-radius:14px;background:var(--surface);border:2px solid var(--line);font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+.phone .zeitleiste .karte b{font-family:var(--display);font-weight:400;font-size:1.35rem;color:var(--gold)}
+.phone .zeitleiste .karte small{display:block;font-weight:600;color:var(--muted)}
+.tv .zeitleiste{display:flex;gap:1.2em}
+.tv .zeitleiste .karte{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:.1em;padding:.7em 1em;border-radius:16px;background:var(--surface-2);border:var(--kontur);box-shadow:0 5px 0 var(--ink);font-weight:800;font-size:1.15em;line-height:1.2;overflow-wrap:anywhere}
+.tv .zeitleiste .karte b{font-family:var(--display);font-weight:400;font-size:1.9em;line-height:1;color:var(--gold)}
+.tv .zeitleiste .karte small{font-size:.85em;color:var(--muted)}
+.tv .zeitleiste .karte.neu{background:var(--ok);color:#03261a;animation:slam .45s cubic-bezier(.2,1.5,.4,1)}
+.tv .zeitleiste .karte.neu b,.tv .zeitleiste .karte.neu small{color:inherit}
 .phone #answerError{text-align:center;font-weight:700;margin:0;min-height:1.2em}
 
 /* Kleine Handys: alle Antworten und Skip ohne Scrollen */
@@ -340,6 +353,7 @@ body.phone{font-size:17px}
 .phone #resultText{font-family:var(--display);font-size:2.6rem;line-height:1;margin:0 0 16px;animation:slam .45s cubic-bezier(.2,1.5,.4,1)}
 .phone #resultText:not(.richtig):not(.falsch){color:var(--muted)}
 .phone .loesung{padding:14px;border-radius:14px;background:rgba(0,0,0,.3);font-weight:800}
+.phone .loesung .info{margin:8px 0 0;font-weight:600;font-size:.95rem;color:var(--muted)}
 .phone .pausebar{margin-top:6px}
 .phone .pausebar button{font-size:1rem;padding:12px}
 

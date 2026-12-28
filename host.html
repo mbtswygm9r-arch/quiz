@@ -13,7 +13,7 @@
 <div class="shell">
 <header class="topbar">
 <div class="brand"><img src="assets/bilder/logo.webp" alt="Deutschrap-Quiz" width="1100" height="611"></div>
-<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><span class="version">v25</span></div>
+<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><span class="version">v26</span></div>
 </header>
 
 <main>
@@ -197,6 +197,19 @@ m.appendChild(f);
 }
 if(hideControls){const eq=el("div","eq");eq.setAttribute("aria-hidden","true");for(let i=0;i<5;i++)eq.appendChild(el("i"));m.appendChild(eq)}
 }
+// Songwissen zum Einsortieren: drei Songs mit Jahr, nach der Auflösung liegt der gesuchte dazwischen
+async function zeigeZeitleiste(){
+const id=round.id,offen=!round.revealed_at;
+if(offen)stopMedia();
+const{data,error}=await supabase.rpc("song_timeline",{p_round_id:id});
+if(round?.id!==id||offen!==!round.revealed_at)return;
+if(error){setStatus("Fehler: "+fehlertext(error),"error");return nochmalVersuchen(zeigeZeitleiste)}
+if(!data)return stopMedia();
+fehlerWeg();
+const box=el("div","zeitleiste");
+for(const k of data){const karte=el("div","karte"+(k.neu?" neu":""));karte.append(el("b",null,k.jahr),el("span",null,k.title),el("small",null,k.artist));box.append(karte)}
+$("media").replaceChildren(box);
+}
 // Songraten: Balken mit allen Stufen, die aktuelle füllt sich beim Abspielen
 async function playStep(q,vorlauf){
 const stufe=(round.step||1)-1,dur=STEP_S[stufe];
@@ -225,6 +238,7 @@ function startMedia(vorlauf=1500){
 const q=currentQ;if(!q)return;
 stoppeClip();clearTimeout(snippetTimer);
 if(q.quiz_type==="image")return renderImage(q);
+if(q.quiz_type==="song_facts")return zeigeZeitleiste();
 if(round?.revealed_at)return stopMedia();
 if(q.quiz_type==="music")return playSnippet(q,q.media_duration_s?Number(q.media_duration_s):null,false);
 if(q.quiz_type==="music_steps")return playStep(q,vorlauf);
@@ -492,7 +506,8 @@ return row;
 }));
 show("korrekturHint",(res?.answers||[]).length>0);
 show("replayButton",false);
-if(currentQ?.quiz_type!=="image")stopMedia();
+if(currentQ?.quiz_type==="song_facts")zeigeZeitleiste();
+else if(currentQ?.quiz_type!=="image")stopMedia();
 $("timebar").style.setProperty("--p",0);$("clock").classList.remove("urgent");$("timebar").classList.remove("urgent");show("clock",false);
 show("reveal");
 }
@@ -578,7 +593,7 @@ const v=localStorage.getItem(key);if(v&&radio(name,v))radio(name,v).checked=true
 document.querySelectorAll(`input[name=${name}]`).forEach(i=>i.addEventListener("change",()=>localStorage.setItem(key,i.value)));
 }
 // Fragen-Mix: Anzahl je Fragenart, begrenzt auf die vorhandenen Fragen
-const ARTEN=[["multiple_choice","Textfragen"],["image","Bilderrätsel"],["music","Song läuft"],["music_steps","Songraten"],["quote","Rapzitate"]];
+const ARTEN=[["multiple_choice","Textfragen"],["image","Bilderrätsel"],["music","Song läuft"],["music_steps","Songraten"],["quote","Rapzitate"],["song_facts","Songwissen"]];
 const MAX_FRAGEN=100;
 let mix={};
 try{mix=JSON.parse(localStorage.getItem("quiz_mix"))||{}}catch{}

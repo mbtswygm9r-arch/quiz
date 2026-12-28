@@ -59,7 +59,7 @@ try {
   check(await host.locator('#figuren .figur').count() === 2, 'Zwei Figuren auf der Couch');
   // Fragen-Mix: höchstens 5 Fragen, je nach Bestand mindestens 2, 40 s
   await host.locator('#mix input').first().waitFor({ timeout: 20000 });
-  for (const [art, n] of [['multiple_choice', 2], ['image', 1], ['music', 2], ['music_steps', 0]]) {
+  for (const [art, n] of [['multiple_choice', 2], ['image', 1], ['music', 2], ['music_steps', 0], ['quote', 0], ['song_facts', 0]]) {
     const feld = host.locator(`#mix-${art}`);
     if (!await feld.count()) continue;
     await feld.fill(String(n));
