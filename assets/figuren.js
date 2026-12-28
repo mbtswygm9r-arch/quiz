@@ -1,10 +1,48 @@
+import{POSEN}from"./posen.js";
 // Die zehn Figuren. Größe und Lage je Figur stehen in style.css ([data-figur]).
 export const FIGUREN={a:"Mic",b:"Kette",c:"Zeit",d:"Ohr",e:"Baggy",f:"Vinyl",g:"Cup",h:"Tape",i:"Tag",j:"Bucket"};
 // Wer nichts wählt, bekommt die nächste freie Figur: erst die Standardcrew, dann der Rest
 export const REIHENFOLGE=["a","b","i","j","c","d","e","f","g","h"];
 export const bild=(figur,seite)=>`assets/bilder/figur-${figur}-${seite}.webp`;
 // Beide Ansichten vorab laden und dekodieren, damit beim Umdrehen und Auswählen nichts flackert
-export const ladeVor=()=>REIHENFOLGE.flatMap(f=>["hinten","vorn"].map(seite=>{const b=new Image();b.src=bild(f,seite);b.decode().catch(()=>{});return b}));
+export const ladeVor=()=>REIHENFOLGE.flatMap(f=>["hinten","vorn",...POSEN[f]??[]].map(seite=>{const b=new Image();b.src=bild(f,seite);b.decode().catch(()=>{});return b}));
+
+// ---------- Bewegte Figuren auf dem Fernseher ----------
+// Aufbau: .figur > .wippe > .seite.hinten und .seite.vorn. Die Klasse "da" dreht die Figur zu uns um,
+// data-pose ("sieg", "daneben", "cool") tauscht das vordere Bild, wenn es eins gibt, und die Bewegung.
+const TAKT=1300,POSE_MS=2600;
+// Nur Mic hat einen Hals, an dem sich der Kopf einzeln bewegen lässt; alle anderen nicken im Ganzen
+const MIT_HALS=new Set(["a"]);
+const elem=(klasse,...kinder)=>{const e=document.createElement("div");e.className=klasse;e.append(...kinder);return e};
+export function baueFigur(id){
+const seite=name=>{
+const teile=(MIT_HALS.has(id)?["rumpf","kopf"]:["ganz"]).map(teil=>{const b=document.createElement("img");b.className=teil;b.decoding="sync";b.src=bild(id,name);b.alt="";return b});
+return elem("seite "+name,...teile);
+};
+const f=elem("figur",elem("wippe",seite("hinten"),seite("vorn")));
+f.dataset.figur=id;
+// Alle im selben Takt, egal wann sie dazukommen
+f.style.setProperty("--versatz",`-${Math.round(performance.now()%TAKT)}ms`);
+return f;
+}
+function setzePose(f,pose){
+const id=f.dataset.figur,hat=pose&&POSEN[id]?.includes(pose);
+if(pose)f.dataset.pose=pose;else delete f.dataset.pose;
+f.classList.toggle("posenbild",!!hat);
+f.querySelectorAll(".vorn img").forEach(b=>b.src=bild(id,hat?pose:"vorn"));
+}
+// Umdrehen und die Pose zeigen; mit kurz=true danach wieder zum Fernseher drehen
+export function posiere(f,pose,kurz=false){
+clearTimeout(f.heim);setzePose(f,pose);f.classList.add("da");
+if(kurz)f.heim=setTimeout(()=>dreheWeg(f),POSE_MS);
+}
+export function dreheWeg(f){clearTimeout(f.heim);f.classList.remove("da")}
+// Beitreten: umdrehen und sitzen bleiben, mit Posenbild erst die coole Pose
+export function begruesse(f){
+const cool=POSEN[f.dataset.figur]?.includes("cool");
+posiere(f,cool?"cool":null);
+if(cool)f.heim=setTimeout(()=>{setzePose(f,null);f.querySelector(".vorn").animate([{transform:"scale(1.05,.86)"},{transform:"scale(.98,1.02)",offset:.5},{transform:"none"}],{duration:380,easing:"ease-out"})},POSE_MS);
+}
 
 // Auswahl auf dem Handy. Der Fernseher vergibt die Figuren und meldet den Stand über den
 // Steuerkanal: "figur?" fragt danach, "figur" wünscht eine, "figuren" ist die Antwort {Spieler-ID: Figur}.
