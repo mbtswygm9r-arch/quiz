@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b0b10">
+<title>Deutschrap-Quiz – Song-Metadaten</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body class="admin">
+<div class="shell">
+<header>
+<div class="brand"><span class="mark">?!</span><span>Deutschrap<span class="accent">-Quiz</span></span></div>
+<nav><a href="admin.html">← Zum Backoffice</a></nav>
+</header>
+<h1>Song-Metadaten</h1>
+<p class="muted">Album, Jahr, Label, Beliebtheit und mehr zu den Songs im Quiz. Nur Admins können diese Daten sehen.</p>
+
+<section id="keinLogin" class="card hidden"><p>Bitte zuerst im <a href="admin.html">Backoffice</a> als Admin anmelden und dann diese Seite neu laden.</p></section>
+
+<section id="bereich" class="card hidden">
+<p id="bestand"></p>
+<label for="datei">Metadaten-Datei (.json)</label>
+<input id="datei" type="file" accept=".json,application/json">
+<p class="klein">Vorhandene Einträge zum selben Song werden aktualisiert, sonst ändert sich nichts.</p>
+<progress id="balken" class="hidden" max="1" value="0"></progress>
+<div class="actions"><button id="laden" disabled>In die Datenbank laden</button></div>
+<p id="meldung" role="status"></p>
+</section>
+</div>
+
+<script type="module">
+import{createClient}from"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+// gleiche Anmeldung wie admin.html
+const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT",{auth:{storageKey:"quiz-admin-auth"}});
+const $=id=>document.getElementById(id);
+const PAKET=200,SEITE=1000;
+let songs=null;
+function text(id,t,cls=""){$(id).textContent=t;$(id).className=cls}
+
+async function bestand(){
+const{count,error}=await supabase.from("song_metadata").select("id",{count:"exact",head:true});
+text("bestand",error?"Die Tabelle für Metadaten ist noch nicht eingerichtet.":`${count} Songs mit Metadaten in der Datenbank.`,error?"error":"");
+}
+
+async function start(){
+const{data:{session}}=await supabase.auth.getSession();
+const{data:istAdmin}=session&&!session.user.is_anonymous?await supabase.rpc("is_admin"):{data:false};
+$(istAdmin?"bereich":"keinLogin").classList.remove("hidden");
+if(istAdmin)await bestand();
+}
+
+$("datei").onchange=async()=>{
+songs=null;$("laden").disabled=true;
+const f=$("datei").files[0];if(!f)return text("meldung","");
+try{
+const d=JSON.parse(await f.text());
+if(!Array.isArray(d)||!d.length||!d.every(s=>s.question_id&&s.title&&s.artist))throw 0;
+songs=d;$("laden").disabled=false;text("meldung",`${d.length} Songs in der Datei.`);
+}catch{text("meldung","Das ist keine gültige Metadaten-Datei.","error")}
+};
+
+// Seitenweise, weil Supabase höchstens 1000 Zeilen auf einmal liefert
+async function fragenIds(){
+const ids=new Set();
+for(let von=0;;von+=SEITE){
+const{data,error}=await supabase.from("questions").select("id").order("id").range(von,von+SEITE-1);
+if(error)throw error;
+data.forEach(q=>ids.add(q.id));
+if(data.length<SEITE)return ids;
+}
+}
+
+$("laden").onclick=async()=>{
+$("laden").disabled=$("datei").disabled=true;$("balken").classList.remove("hidden");
+let fertig=0;
+try{
+// Songs, deren Frage inzwischen gelöscht ist, auslassen
+const ids=await fragenIds(),da=songs.filter(s=>ids.has(s.question_id)),stand=new Date().toISOString();
+for(let i=0;i<da.length;i+=PAKET){
+const teil=da.slice(i,i+PAKET).map(s=>({...s,updated_at:stand}));
+const{error}=await supabase.from("song_metadata").upsert(teil,{onConflict:"question_id"});
+if(error)throw error;
+fertig+=teil.length;$("balken").value=fertig/da.length;text("meldung",`${fertig} von ${da.length} geladen …`);
+}
+const weg=songs.length-da.length;
+text("meldung",`Fertig: ${fertig} Songs geladen${weg?`, ${weg} ausgelassen, weil es die Frage nicht mehr gibt`:""}.`,"success");
+}catch(e){text("meldung",`${fertig} geladen, dann Fehler: ${e.message}. Du kannst es einfach noch einmal starten.`,"error")}
+$("balken").classList.add("hidden");$("laden").disabled=$("datei").disabled=false;
+await bestand();
+};
+start();
+</script>
+</body>
+</html>
