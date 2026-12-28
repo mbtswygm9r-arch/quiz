@@ -578,3 +578,4 @@ textarea{resize:vertical;line-height:1.4}
 .admin #meldungen details{margin:8px 0 14px}
 .admin #meldungen summary{cursor:pointer;color:var(--muted);font-weight:700}
 .admin #meldungen details p{margin:10px 0 0;font-weight:700}
+.tv .q-stage:has(#reveal:not(.hidden)) #zitatFrage{display:none}
