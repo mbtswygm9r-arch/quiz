@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#04121f">
+  <meta name="theme-color" content="#0b4644">
   <title>Deutschrap-Quiz – Beitreten</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/style.css">
@@ -11,8 +11,8 @@
 <body class="phone sofa">
 <div class="shell">
   <header>
-    <div class="brand"><img src="assets/bilder/logo.webp" alt="Deutschrap-Quiz" width="1100" height="611"></div>
-    <span class="version">v5.5</span>
+    <div class="brand"><img src="assets/bilder/logo.webp" alt="Deutschrap-Quiz" width="1100" height="697"></div>
+    <span class="version">v5.6</span>
   </header>
   <main>
   <div id="nameBox" class="card">
@@ -32,7 +32,9 @@
   <div id="wartenBox" class="card waiting" style="display:none;">
     <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     <div class="big">Du bist drin!</div>
-    <p class="lead">Schau auf den TV: Du sitzt schon auf der Couch. Gleich geht es los.</p>
+    <p class="lead">Schau auf den TV: Du sitzt schon auf der Couch.</p>
+    <h2 class="figuren-titel">Wähle deine Figur</h2>
+    <div id="figurenwahl" class="figurenwahl"></div>
     <p id="wartenStatus" class="pill"></p>
   </div>
   </main>
@@ -40,6 +42,7 @@
   <script type="module">
     import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
     import { fehlertext } from "./assets/netz.js";
+    import { figurenwahl } from "./assets/figuren.js";
     const SUPABASE_URL = "https://deqgoakcxiijhcujzems.supabase.co";
     const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT";
     const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
@@ -53,7 +56,7 @@
     const joinBox = document.getElementById("joinBox");
     const wartenBox = document.getElementById("wartenBox");
     const wartenStatus = document.getElementById("wartenStatus");
-    const VERSION = "v5.5";
+    const VERSION = "v5.6";
     console.log(`[INIT][${VERSION}] Join-Skript geladen`);
     let aktuelleLobbyId = null;
     let aktuellerLobbyCode = null;
@@ -129,9 +132,21 @@
       nameBox.style.display = joinBox.style.display = "none";
       wartenBox.style.display = "block";
       wartenStatus.textContent = `Lobby: ${code}`;
+      document.body.classList.remove("sofa");
       abonniereLobby();
+      starteFigurenwahl();
       pruefeStart();
       setInterval(pruefeStart, 4000);
+    }
+    async function starteFigurenwahl() {
+      const { data: { session } } = await supabase.auth.getSession();
+      const { data: ich } = await supabase.from("players").select("id").eq("lobby_id", aktuelleLobbyId).eq("user_id", session.user.id).maybeSingle();
+      if (!ich) return;
+      const kanal = supabase.channel(`control-${aktuelleLobbyId}`);
+      const wahl = figurenwahl(document.getElementById("figurenwahl"), kanal, ich.id);
+      kanal.on("broadcast", { event: "control" }, ({ payload }) => wahl.empfange(payload))
+        .subscribe(status => { if (status === "SUBSCRIBED") wahl.frage(); });
+      setInterval(wahl.nachfassen, 3000);
     }
     function insSpiel(verzoegerung) {
       if (leitetWeiter) return;
