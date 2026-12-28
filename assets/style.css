@@ -266,6 +266,29 @@ body.tv{display:flow-root}
 .tv #finalScores li .pts{font-family:var(--display);white-space:nowrap}
 .tv #finalScores li.platz1{background:var(--gold);color:var(--gold-ink)}
 .tv #finalScores li.platz1 .rank{color:inherit}
+/* Statistik und ewige Bestenliste auf dem Fernseher */
+.tv .szene .wahl{gap:.8cqw}
+.tv .szene .wahl button{font-size:1.7cqw}
+.tv .szene .wahl button.ghost{box-shadow:0 .16em 0 var(--ink)}
+.tv #start .links{display:flex;gap:2.4cqw}
+.tv :is(.statistik,.bestenliste){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.7em}
+.tv :is(.statistik,.bestenliste) h2{font-size:1.9em;color:var(--gold);margin:0}
+.tv :is(.statistik,.bestenliste) p{margin:0;font-size:.95em;color:var(--muted);text-align:center;text-wrap:balance}
+.tv .rekorde{display:flex;justify-content:center;gap:.8em;width:100%}
+.tv .rekord{flex:1;min-width:0;padding:.45em .6em;border:.12em solid var(--ink);border-radius:.5em;background:var(--gold);color:var(--gold-ink);text-align:center}
+.tv .rekord :is(small,b,span){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tv .rekord small{font-weight:800;font-size:.8em}
+.tv .rekord b{font-family:var(--display);font-weight:400;font-size:1.55em;line-height:1.15}
+.tv .rekord span{font-weight:800}
+.tv .schirm table{width:100%;border-collapse:separate;border-spacing:0 .25em;table-layout:fixed;font-size:1.12em;line-height:1.25}
+.tv .schirm th{font-size:.72em;font-weight:800;color:var(--muted);text-align:right;padding:0 .8em}
+.tv .schirm td{padding:.2em .6em;background:var(--surface);font-weight:800;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tv .schirm td:first-child{border-radius:.4em 0 0 .4em}
+.tv .schirm td:last-child{border-radius:0 .4em .4em 0}
+.tv .schirm :is(th,td).links-buendig{text-align:left}
+.tv .schirm tr.dabei td{background:#24506e}
+.tv .schirm tr.erster td{background:var(--gold);color:var(--gold-ink)}
+.tv .statistik:has(tr:nth-child(5)) table{font-size:.85em}
 
 @media (max-width:900px){
   .tv #reveal{grid-template-columns:1fr}
@@ -444,6 +467,9 @@ textarea{resize:vertical;line-height:1.4}
 .tv #korrekturHint{grid-column:1;margin:0;color:var(--muted);font-size:.9em}
 .tv #playerStatus li .rank{font-family:var(--display);color:var(--gold);min-width:1.2em;text-align:right}
 .phone .stand{margin:12px 0 0;color:var(--muted);font-weight:700}
+.phone .meine-statistik{list-style:none;margin:16px 0;padding:0;display:grid;gap:8px}
+.phone .meine-statistik li{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:12px;background:var(--bg);text-align:left}
+.phone .meine-statistik b{text-align:right}
 
 /* Songraten ab 0,5 s */
 .tv .clip-text{font-family:var(--display);color:var(--hot);font-size:1.4em;margin-bottom:.6em;letter-spacing:.05em}

@@ -170,6 +170,18 @@
 <p id="zitatMeldung"></p>
 </details>
 
+<section class="card" id="spiele">
+<h2>Bestenliste</h2>
+<p>Spieler werden am Namen erkannt. Hat sich jemand vertippt, kannst du den Namen ändern. Gibt es den neuen Namen schon, werden beide zusammengezählt.</p>
+<form id="nameForm" class="grid2">
+<div><label for="nameAlt">Name</label><select id="nameAlt" required></select></div>
+<div><label for="nameNeu">Neuer Name</label><input id="nameNeu" maxlength="30" autocomplete="off" required></div>
+<div class="actions"><button type="submit">Umbenennen</button></div>
+</form>
+<p id="spieleMeldung" class="klein"></p>
+<div id="spieleListe"></div>
+</section>
+
 <section class="card" id="songwissen">
 <h2>Songwissen</h2>
 <p>Macht aus deinen Songdaten Fragen zu Jahr, Album, Zeitleiste und Gästen. Nach Änderungen an den Songdaten hier abgleichen. Von dir gelöschte Fragen kommen nicht wieder.</p>
@@ -266,8 +278,38 @@ const{data,error}=await supabase.rpc("admin_questions");
 if(error)return meldung("Fehler: "+error.message,"error");
 fragen=data||[];
 $("wissenBauen").textContent=fragen.some(f=>f.quiz_type==="song_facts")?"Fragen abgleichen":"Fragen erzeugen";
-zeigeListe();ladeMeldungen();
+zeigeListe();ladeMeldungen();ladeSpiele();
 }
+
+// --- Bestenliste: gewertete Spiele entfernen, Namen ändern ---
+function spieleInfo(t,cls=""){$("spieleMeldung").textContent=t;$("spieleMeldung").className="klein "+cls}
+async function ladeSpiele(){
+const[spiele,liste]=await Promise.all([supabase.rpc("admin_games"),supabase.rpc("leaderboard")]);
+const error=spiele.error||liste.error;
+if(error)return spieleInfo("Fehler: "+error.message,"error");
+const gespielt=spiele.data||[],namen=liste.data?.players||[];
+$("nameAlt").replaceChildren(...namen.map(p=>new Option(p.name,p.name_key)));
+show("nameForm",namen.length>0);
+if(!gespielt.length)spieleInfo("Noch kein gewertetes Spiel. Gezählt wird ab zwei Spielern.");
+$("spieleListe").replaceChildren(...gespielt.map(s=>{
+const box=el("div","frage"),wann=new Date(s.finished_at).toLocaleString("de-DE",{dateStyle:"medium",timeStyle:"short"});
+box.append(el("strong",null,`${wann} · ${s.questions} Fragen`),el("p",null,s.players.map(p=>`${p.name} ${p.score}`).join(" · ")));
+const weg=el("button","danger small","Nicht werten");
+weg.onclick=async()=>{
+if(!confirm("Dieses Spiel aus der Bestenliste nehmen?"))return;
+weg.disabled=true;
+const{error}=await supabase.rpc("admin_delete_game",{p_lobby_id:s.lobby_id});
+if(error){weg.disabled=false;return spieleInfo("Fehler: "+error.message,"error")}
+spieleInfo("Spiel entfernt.","success");ladeSpiele();
+};
+const act=el("div","actions");act.append(weg);box.append(act);return box}));
+}
+$("nameForm").onsubmit=async e=>{
+e.preventDefault();
+const{error}=await supabase.rpc("admin_rename_player",{p_from:$("nameAlt").value,p_to:$("nameNeu").value});
+if(error)return spieleInfo("Fehler: "+error.message,"error");
+$("nameNeu").value="";spieleInfo("Name geändert.","success");ladeSpiele();
+};
 
 // --- Von Spielern gemeldete Fragen: Text und Antwort erst auf Klick, damit nichts verraten wird ---
 function meldungenInfo(t,cls=""){$("meldungenStand").textContent=t;$("meldungenStand").className="klein "+cls}
