@@ -104,12 +104,13 @@ try {
 
   // Frage 1: nur Anna antwortet, Host löst auf
   const mode1 = await answer(anna);
-  await anna.locator('#waiting').waitFor({ state: 'visible', timeout: 15000 });
+  // Liegt Anna zufällig richtig, ist die Frage sofort vorbei
+  await anna.locator('#waiting, #result').filter({ visible: true }).first().waitFor({ timeout: 15000 });
   check(true, `Anna hat geantwortet (${mode1 === 'text' ? 'Freitext' : 'Multiple Choice'})`);
-  await host.getByRole('button', { name: 'Auflösen' }).click();
+  await host.getByRole('button', { name: 'Auflösen' }).click({ timeout: 3000 }).catch(() => {});
   await host.locator('#reveal').waitFor({ state: 'visible', timeout: 15000 });
   await ben.locator('#result').waitFor({ state: 'visible', timeout: 15000 });
-  check((await ben.locator('#resultText').innerText()).includes('Keine Antwort'), 'Ben sieht „Keine Antwort“');
+  check(/Keine Antwort|war schneller/.test(await ben.locator('#resultText').innerText()), 'Ben sieht „Keine Antwort“ oder wer schneller war');
   check((await host.locator('#answers').innerText()).includes('keine Antwort'), 'Host listet Ben ohne Antwort');
   await sleep(2000);
   check(await host.locator('#reveal').isVisible(), 'Auflösung bleibt nach dem Realtime-Update stehen');
@@ -140,8 +141,10 @@ try {
       let answered = false;
       for (const p of [anna, ben]) {
         if (await p.locator('#question').isVisible() && !(await p.locator('#waiting').isVisible())) {
-          modes.add(await answer(p, 'falsch geraten'));
-          await p.locator('#waiting').waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
+          // eine richtige Antwort des anderen beendet die Frage
+          const ergebnis = p.locator('#result').waitFor({ timeout: 15000 }).catch(() => {});
+          await Promise.race([answer(p, 'falsch geraten').then(m => modes.add(m)).catch(() => ergebnis), ergebnis]);
+          await Promise.race([p.locator('#waiting').waitFor({ timeout: 15000 }).catch(() => {}), ergebnis]);
           answered = true;
         }
       }
@@ -154,7 +157,7 @@ try {
     console.log(`  Frage ${n}: "${questionText}" – Medien am TV: ${hostMedia}, auf Handys: ${phoneMedia}`);
     check(phoneMedia === 0, `Frage ${n}: kein Audio/Video auf den Handys`);
     await host.locator('#reveal').waitFor({ state: 'visible', timeout: 20000 });
-    check(true, `Frage ${n}: alle geantwortet, automatisch aufgelöst`);
+    check(true, `Frage ${n}: automatisch aufgelöst`);
     const hinweis = n === total ? 'Endstand in' : 'Nächste Frage in';
     await host.locator('#nextIn').filter({ hasText: hinweis }).waitFor({ timeout: 5000 });
     check(true, `Frage ${n}: Hinweis „${hinweis} …“`);

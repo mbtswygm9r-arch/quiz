@@ -125,9 +125,11 @@ function zeigeStufeWarten(tries,letzteStufe,zitat){
 zeigeTipps(tries,zitat);
 const last=tries.at(-1)?.result,geloest=tries.some(t=>t.result==="correct");
 $("waitingTitle").textContent=geloest?"Erraten!":last==="skip"?"Übersprungen":last==="artist"?"Fast! Künstler stimmt":"Leider falsch";
-$("waitingText").textContent=geloest?"Jetzt nichts verraten. Die anderen raten noch.":letzteStufe?"Das war die letzte Stufe. Gleich kommt die Auflösung.":`Sobald alle getippt oder geskippt haben, ${zitat?`kommen ${round?.step===1?4:2} Antworten zur Auswahl`:"kommt ein längerer Ausschnitt"}.`;
+$("waitingText").textContent=geloest?"Gleich kommt die Auflösung.":letzteStufe?"Das war die letzte Stufe. Gleich kommt die Auflösung.":`Sobald alle getippt oder geskippt haben, ${zitat?`kommen ${round?.step===1?4:2} Antworten zur Auswahl`:"kommt ein längerer Ausschnitt"}.`;
 hideAll();show("waiting");
 }
+// Die richtige Antwort löst sofort auf: ein schon gezeigtes Ergebnis nicht wieder verdecken
+function antwortDrin(){answered=true;if(!round?.revealed_at){hideAll();show("waiting")}}
 function leereVorschlaege(){clearTimeout(suchTimer);suchNr++;$("vorschlaege").replaceChildren();show("vorschlaege",false)}
 function suchen(){
 leereVorschlaege();
@@ -297,7 +299,7 @@ leereVorschlaege();
 const{error}=steps&&!zitat?await supabase.rpc("submit_song_guess",{p_round_id:r.id,p_text:gewaehlt?.title??text,p_artist:gewaehlt?.artist??null}):await supabase.rpc("submit_text_answer",{p_round_id:r.id,p_text:text});
 if(steps&&(!error||/bereits/.test(error.message)))return stufeFertig();
 if(renderedKey!==key)return;
-if(!error||/bereits/.test(error.message)){answered=true;$("textAnswer").blur();hideAll();show("waiting");return}
+if(!error||/bereits/.test(error.message)){$("textAnswer").blur();return antwortDrin()}
 $("answerError").textContent=fehlertext(error);
 if(!/vorbei|abgelaufen/.test(error.message)){$("textAnswer").disabled=false;$("textSubmit").disabled=false}
 };
@@ -308,7 +310,7 @@ b.onclick=async()=>{
 $("options").querySelectorAll("button").forEach(x=>{x.disabled=true;x.classList.toggle("chosen",x===b)});$("answerError").textContent="";
 const{error}=await supabase.rpc("submit_answer",{p_round_id:r.id,p_option_id:o.id});
 if(steps&&(!error||/bereits/.test(error.message)))return stufeFertig();
-if(!error||/bereits/.test(error.message)){answered=true;hideAll();show("waiting");return}
+if(!error||/bereits/.test(error.message))return antwortDrin();
 $("answerError").textContent=fehlertext(error);
 if(!/vorbei|abgelaufen/.test(error.message))$("options").querySelectorAll("button").forEach(x=>x.disabled=false);
 };
@@ -346,7 +348,10 @@ ergebnisRunde=r.id;
 const mine=(res.answers||[]).filter(a=>a.player_id===p?.id);
 const ok=mine.some(a=>a.is_correct);
 const pts=mine.reduce((n,a)=>n+(a.points||0),0);
-$("resultText").textContent=!mine.length?"Keine Antwort abgegeben.":ok?`✓ Richtig! +${pts}`:"✗ Leider falsch.";
+const erster=mine.length?null:(res.answers||[]).find(a=>a.is_correct)?.player_id;
+const{data:schneller}=erster?await supabase.from("players").select("display_name").eq("id",erster).maybeSingle():{};
+if(round?.id!==r.id)return;
+$("resultText").textContent=!mine.length?schneller?`${schneller.display_name} war schneller.`:"Keine Antwort abgegeben.":ok?`✓ Richtig! +${pts}`:"✗ Leider falsch.";
 $("resultText").className=!mine.length?"":ok?"richtig":"falsch";
 $("result").className="card state "+(!mine.length?"":ok?"ok":"bad");
 $("solution").textContent="Richtige Antwort: "+(res.solution??"–");
