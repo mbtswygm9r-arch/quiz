@@ -25,7 +25,9 @@ async function seite(label, width, height) {
   });
   const p = await c.newPage();
   p.label = label; p.offline = false; p.setDefaultTimeout(20000);
-  p.on('console', m => { if (m.type() === 'error' && !/Permissions policy/.test(m.text()) && !p.offline) ok(false, `${label} Konsole: ${ohneUrl(m.text())}`); });
+  // Wer knapp nach der ersten richtigen Antwort tippt, bekommt zu Recht eine Absage (Status 400)
+  const zuSpaet = m => /status of 400/.test(m.text()) && /\/rpc\/(submit_\w+|skip_step)$/.test(m.location().url);
+  p.on('console', m => { if (m.type() === 'error' && !zuSpaet(m) && !/Permissions policy/.test(m.text()) && !p.offline) ok(false, `${label} Konsole: ${ohneUrl(m.text())}`); });
   p.on('pageerror', e => ok(false, `${label} Seitenfehler: ${ohneUrl(e.message)}`));
   return p;
 }
