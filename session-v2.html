@@ -55,6 +55,8 @@
 <p class="stand"></p>
 <p class="lead">Schau auf den TV, da steht der Sieger.</p>
 </div>
+<!-- nur sichtbar, solange #waiting oder #result zu sehen ist (style.css) -->
+<button type="button" id="melden" aria-pressed="false">👎 Schlechte Frage</button>
 </main>
 </div>
 
@@ -134,6 +136,22 @@ return b}));
 show("vorschlaege");
 },300);
 }
+// --- Schlechte Frage melden: ein Tipp, nochmal tippen nimmt es zurück ---
+let meldeRunde=null;
+function zeigeMeldung(an){$("melden").setAttribute("aria-pressed",an);$("melden").textContent=an?"👎 Gemeldet, danke":"👎 Schlechte Frage"}
+async function ladeMeldung(r){
+if(meldeRunde===r.id)return;
+meldeRunde=r.id;zeigeMeldung(false);
+const{data}=await supabase.from("question_flags").select("question_id").eq("question_id",r.question_id).maybeSingle();
+if(data&&meldeRunde===r.id)zeigeMeldung(true);
+}
+$("melden").onclick=async()=>{
+const id=round?.id,an=$("melden").getAttribute("aria-pressed")!=="true";if(!id)return;
+zeigeMeldung(an);$("melden").disabled=true;
+const{error}=await supabase.rpc("flag_question",{p_round_id:id,p_on:an});
+$("melden").disabled=false;
+if(error&&meldeRunde===id){zeigeMeldung(!an);$("melden").textContent="Hat nicht geklappt, nochmal tippen"}
+};
 async function load(){
 if(!lobbyId)return;
 const my=++loadSeq;
@@ -148,7 +166,7 @@ if(l?.status==="finished"){show("finished");zeigeStand();return}
 $("loading").textContent="Warte auf Host …";show("loading");return}
 const key=r.id+":"+(r.step||1);
 if(round?.id!==r.id&&paused)setPaused(false);
-round=r;
+round=r;ladeMeldung(r);
 if(r.revealed_at)return showResult(r);
 // pro Runde und Stufe nur einmal aufbauen
 if(renderedKey===key)return;

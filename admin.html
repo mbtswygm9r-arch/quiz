@@ -37,6 +37,11 @@
 <form id="pwForm"><input id="newPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Neues Passwort (mind. 8 Zeichen)" required><button type="submit">Speichern</button></form>
 <p id="pwMeldung"></p>
 </details>
+<section class="card" id="meldungen">
+<h2>Gemeldete Fragen</h2>
+<p id="meldungenStand" class="klein"></p>
+<div id="meldungenListe"></div>
+</section>
 <section class="card">
 <h2 id="formTitle">Neue Frage</h2>
 <label for="frageText" id="frageLabel">Fragetext</label>
@@ -252,7 +257,35 @@ async function ladeFragen(){
 const{data,error}=await supabase.rpc("admin_questions");
 if(error)return meldung("Fehler: "+error.message,"error");
 fragen=data||[];
-zeigeListe();
+zeigeListe();ladeMeldungen();
+}
+
+// --- Von Spielern gemeldete Fragen: Text und Antwort erst auf Klick, damit nichts verraten wird ---
+function meldungenInfo(t,cls=""){$("meldungenStand").textContent=t;$("meldungenStand").className="klein "+cls}
+async function ladeMeldungen(){
+const{data,error}=await supabase.rpc("admin_flagged_questions");
+$("meldungenListe").replaceChildren();
+if(error)return meldungenInfo("Fehler: "+error.message,"error");
+const gemeldet=(data||[]).map(m=>({...m,f:fragen.find(f=>f.id===m.question_id)})).filter(m=>m.f);
+meldungenInfo(gemeldet.length?`${gemeldet.length} ${gemeldet.length===1?"Frage":"Fragen"}. Text und Antwort siehst du erst, wenn du sie aufklappst.`:"Noch keine Meldungen.");
+gemeldet.forEach(({f,flags,players})=>{
+const box=el("div","frage");
+box.append(el("strong",null,`Gemeldet von ${flags} von ${players} ${players===1?"Spieler":"Spielern"}`),el("div"),el("span","tag",TYP_NAME[f.quiz_type]||f.quiz_type));
+const auf=el("details");auf.append(el("summary",null,"Frage und Antwort zeigen"),el("p",null,f.display_text),antwortZeilen(f));
+const b0=el("button","ghost small","Bearbeiten");b0.onclick=()=>bearbeite(f.id);auf.append(b0);
+const b1=el("button","ghost small","Behalten");
+b1.onclick=async()=>{b1.disabled=true;const{error}=await supabase.rpc("admin_clear_flags",{p_question_id:f.id});if(error){b1.disabled=false;return meldungenInfo("Fehler: "+error.message,"error")}ladeMeldungen()};
+const b2=el("button","danger small","Löschen");b2.onclick=()=>loesche(f.id,meldungenInfo);
+const act=el("div","actions");act.append(b1,b2);box.append(auf,act);
+$("meldungenListe").append(box);
+});
+}
+
+function antwortZeilen(f){
+const opts=el("div","optionen");
+if(f.answer_mode==="text")(f.answers.length?f.answers.map(a=>f.artist||f.song_title?`${a} – ${f.artist||f.song_title}`:a):["(keine richtige Antwort hinterlegt)"]).forEach(t=>opts.appendChild(el("div","klein korrekt","✓ "+t)));
+else f.options.forEach(o=>opts.appendChild(el("div","klein"+(o.is_correct?" korrekt":""),`${o.is_correct?"✓":"•"} ${o.option_text}`)));
+return opts;
 }
 
 // Bei Tausenden Songs nicht alles auf einmal zeigen
@@ -273,10 +306,7 @@ box.appendChild(el("span","tag"+(musik?" music":""),(TYP_NAME[f.quiz_type]||f.qu
 if(f.quiz_type==="image"&&!f.image_url&&!f.media_url)box.appendChild(el("span","tag fehlt","Bild fehlt"));
 box.appendChild(el("span","tag",f.answer_mode==="text"?"Freitext":"Multiple Choice"));
 if(f.quiz_type==="music_steps"){const l=el("span","tag",LEVEL[f.difficulty-1]??"ohne Schwierigkeit");l.dataset.level=f.difficulty??"";box.appendChild(l)}
-const opts=el("div","optionen");
-if(f.answer_mode==="text")(f.answers.length?f.answers.map(a=>f.artist||f.song_title?`${a} – ${f.artist||f.song_title}`:a):["(keine richtige Antwort hinterlegt)"]).forEach(t=>opts.appendChild(el("div","klein korrekt","✓ "+t)));
-else f.options.forEach(o=>opts.appendChild(el("div","klein"+(o.is_correct?" korrekt":""),`${o.is_correct?"✓":"•"} ${o.option_text}`)));
-box.appendChild(opts);
+box.appendChild(antwortZeilen(f));
 const b1=el("button","ghost small","Bearbeiten");b1.onclick=()=>bearbeite(f.id);
 const b2=el("button","danger small","Löschen");b2.onclick=()=>loesche(f.id);
 const act=el("div","actions");act.append(b1,b2);box.append(act);
@@ -321,11 +351,11 @@ $("abbrechen").classList.remove("hidden");
 $("formTitle").scrollIntoView({behavior:"smooth",block:"start"});
 }
 
-async function loesche(id){
+async function loesche(id,info=meldung){
 if(!confirm("Frage wirklich löschen?"))return;
-const{error}=await supabase.from("questions").delete().eq("id",id);
-if(error)return meldung(/foreign key/i.test(error.message)?"Diese Frage wurde schon gespielt und kann nicht gelöscht werden.":"Fehler: "+error.message,"error");
-meldung("Frage gelöscht.","success");ladeFragen();
+const{error}=await supabase.rpc("admin_delete_question",{p_question_id:id});
+if(error)return info("Fehler: "+error.message,"error");
+info("Frage gelöscht.","success");ladeFragen();
 }
 
 // --- Bild ---
