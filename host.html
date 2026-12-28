@@ -13,7 +13,7 @@
 <div class="shell">
 <header class="topbar">
 <div class="brand"><img src="assets/bilder/logo.webp" alt="Deutschrap-Quiz" width="1100" height="611"></div>
-<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><span class="version">v30</span></div>
+<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><span class="version">v31</span></div>
 </header>
 
 <main>
@@ -584,6 +584,15 @@ $("answers").replaceChildren();show("korrekturHint",false);
 $("nextButton").textContent=weiterText();
 uhrAus();show("reveal");
 }
+// Lange Texte oder viele Antworten: Inhalt verkleinern, bis alles auf den Fernseher passt
+function passeAn(){
+if($("quiz").classList.contains("hidden"))return;
+const buehne=document.querySelector(".q-stage"),rahmen=document.querySelector(".shell"),platz=innerHeight*.948+1;
+let z=1;buehne.style.zoom="";
+while(rahmen.offsetHeight>platz&&z>.6)buehne.style.zoom=z=Math.round((z-.04)*100)/100;
+}
+new MutationObserver(passeAn).observe($("quiz"),{childList:true,subtree:true,attributes:true,attributeFilter:["class"]});
+addEventListener("resize",passeAn);$("media").addEventListener("load",passeAn,true);document.fonts.ready.then(passeAn);
 function uhrAus(){$("timebar").style.setProperty("--p",0);$("clock").classList.remove("urgent");$("timebar").classList.remove("urgent");show("clock",false)}
 async function renderReveal(){
 if(istZeit())return zeigeSong();

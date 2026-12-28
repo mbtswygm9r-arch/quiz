@@ -7,6 +7,10 @@ on:
         description: 'Code dieses Branches lokal ausliefern statt GitHub Pages testen'
         type: boolean
         default: false
+      probe:
+        description: 'Statt des kurzen Tests die Generalprobe mit vier Handys spielen (Quiz und Zeitleiste)'
+        type: boolean
+        default: false
 
 jobs:
   e2e:
@@ -32,7 +36,20 @@ jobs:
           python3 -m http.server 8000 >/dev/null 2>&1 &
           echo "QUIZ_BASE=http://localhost:8000" >> "$GITHUB_ENV"
 
+      - name: Generalprobe
+        if: ${{ inputs.probe }}
+        run: |
+          node tests/generalprobe.mjs zeitleiste > zeitleiste.log 2>&1 & z=$!
+          TV=1920x1080 node tests/generalprobe.mjs quiz > gross.log 2>&1 & g=$!
+          q=0; node tests/generalprobe.mjs quiz || q=1
+          wait $z || q=1
+          wait $g || q=1
+          echo "=== Quiz in 1920x1080"; cat gross.log
+          echo "=== Zeitleiste"; cat zeitleiste.log
+          exit $q
+
       - name: Run E2E test
+        if: ${{ !inputs.probe }}
         run: node tests/e2e-quiz.mjs
 
       - name: Upload failure screenshots
