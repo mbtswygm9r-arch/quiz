@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101b21">
+  <meta name="theme-color" content="#04121f">
   <title>Deutschrap-Quiz – Beitreten</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/style.css">
@@ -11,8 +11,8 @@
 <body class="phone sofa">
 <div class="shell">
   <header>
-    <div class="brand"><img src="assets/bilder/logo.webp" alt="Deutschrap-Quiz" width="1100" height="318"></div>
-    <span class="version">v5.3</span>
+    <div class="brand"><img src="assets/bilder/logo.webp" alt="Deutschrap-Quiz" width="1100" height="611"></div>
+    <span class="version">v5.4</span>
   </header>
   <main>
   <div id="nameBox" class="card">
@@ -39,6 +39,7 @@
 </div>
   <script type="module">
     import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+    import { fehlertext } from "./assets/netz.js";
     const SUPABASE_URL = "https://deqgoakcxiijhcujzems.supabase.co";
     const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT";
     const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
@@ -52,11 +53,11 @@
     const joinBox = document.getElementById("joinBox");
     const wartenBox = document.getElementById("wartenBox");
     const wartenStatus = document.getElementById("wartenStatus");
-    const VERSION = "v5.3";
+    const VERSION = "v5.4";
     console.log(`[INIT][${VERSION}] Join-Skript geladen`);
     let aktuelleLobbyId = null;
     let aktuellerLobbyCode = null;
-    let spielerId = null;
+    let leitetWeiter = false;
     async function stelleAnonymenLoginSicher() {
       console.log(`[LOGIN][${VERSION}] Prüfe Session ...`);
       const { data: sessionData } = await supabase.auth.getSession();
@@ -100,34 +101,58 @@
         await stelleAnonymenLoginSicher();
         const { data, error } = await supabase.rpc("join_lobby", { p_code: code, p_display_name: name });
         if (error) throw error;
-        aktuelleLobbyId = data[0].lobby_id;
-        spielerId = data[0].player_id;
-        aktuellerLobbyCode = code;
-        joinBox.style.display = "none";
-        wartenBox.style.display = "block";
-        wartenStatus.textContent = `Lobby: ${code}`;
-        abonniereLobby();
+        zeigeWarteraum(data[0].lobby_id, code);
         return true;
       } catch (error) {
         console.error(`[JOIN][${VERSION}] Fehler:`, error);
-        joinStatus.textContent = `Fehler: ${error.message}`;
+        joinStatus.textContent = `Fehler: ${fehlertext(error)}`;
         joinButton.disabled = false;
         return false;
       }
+    }
+    function zeigeWarteraum(lobbyId, code) {
+      aktuelleLobbyId = lobbyId;
+      aktuellerLobbyCode = code;
+      nameBox.style.display = joinBox.style.display = "none";
+      wartenBox.style.display = "block";
+      wartenStatus.textContent = `Lobby: ${code}`;
+      abonniereLobby();
+      pruefeStart();
+      setInterval(pruefeStart, 4000);
+    }
+    function insSpiel(verzoegerung) {
+      if (leitetWeiter) return;
+      leitetWeiter = true;
+      wartenStatus.textContent = "Das Quiz startet …";
+      setTimeout(() => {
+        const sessionUrl = new URL("session-v2.html", window.location.href);
+        sessionUrl.searchParams.set("lobby", aktuellerLobbyCode);
+        console.log(`[REDIRECT][${VERSION}] Weiterleitung:`, sessionUrl.toString());
+        // ersetzt den Warteraum im Verlauf, damit "Zurück" nicht aus dem Spiel dorthin führt
+        window.location.replace(sessionUrl.toString());
+      }, verzoegerung);
+    }
+    // Startsignal verpasst (Bildschirm aus, WLAN weg, erst nach dem Start zurück): Status selbst nachsehen
+    async function pruefeStart() {
+      if (!aktuelleLobbyId || leitetWeiter || document.visibilityState !== "visible") return;
+      const { data } = await supabase.from("lobbies").select("status").eq("id", aktuelleLobbyId).maybeSingle();
+      if (data && data.status !== "waiting") insSpiel(0);
+    }
+    // Seite neu geladen: Wer schon in dieser Lobby sitzt, landet direkt wieder im Warteraum
+    async function nimmPlatzWiederEin() {
+      const code = (new URLSearchParams(window.location.search).get("lobby") || "").toUpperCase().trim();
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!code || !session) return;
+      const { data: lobby } = await supabase.from("lobbies").select("id").eq("code", code).maybeSingle();
+      if (!lobby) return;
+      const { data: spieler } = await supabase.from("players").select("id").eq("lobby_id", lobby.id).eq("user_id", session.user.id).maybeSingle();
+      if (spieler && !aktuelleLobbyId && !nameButton.disabled) zeigeWarteraum(lobby.id, code);
     }
     function abonniereLobby() {
       console.log(`[SUB][${VERSION}] Subscriber für Lobby:`, aktuelleLobbyId);
       supabase.channel(`lobby-status-v2-${aktuelleLobbyId}`).on("postgres_changes", { event:"UPDATE", schema:"public", table:"lobbies", filter:`id=eq.${aktuelleLobbyId}` }, function(payload) {
         console.log(`[SUB][${VERSION}] Lobby-Update:`, payload);
-        if (payload.new?.status === "running") {
-          wartenStatus.textContent = "Das Quiz startet …";
-          setTimeout(() => {
-            const sessionUrl = new URL("session-v2.html", window.location.href);
-            sessionUrl.searchParams.set("lobby", aktuellerLobbyCode);
-            console.log(`[REDIRECT][${VERSION}] Weiterleitung:`, sessionUrl.toString());
-            window.location.href = sessionUrl.toString();
-          }, 1000);
-        }
+        if (payload.new?.status === "running") insSpiel(1000);
       }).subscribe();
       console.log(`[SUB][${VERSION}] Lobby-Status-Channel subscribed`);
     }
@@ -135,6 +160,9 @@
     nameInput.addEventListener("keydown", e => { if (e.key === "Enter") nameEingeben(); });
     codeInput.addEventListener("keydown", e => { if (e.key === "Enter" && !joinButton.disabled) lobbyBeitreten(); });
     joinButton.addEventListener("click", lobbyBeitreten);
+    document.addEventListener("visibilitychange", pruefeStart);
+    nameInput.value = localStorage.getItem("quiz_player_name") || "";
+    nimmPlatzWiederEin();
   </script>
 </body>
 </html>

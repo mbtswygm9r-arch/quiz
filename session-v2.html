@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101b21">
+<meta name="theme-color" content="#04121f">
 <title>Deutschrap-Quiz</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/style.css">
@@ -11,7 +11,7 @@
 <body class="phone">
 <div class="shell">
 <header>
-<div class="brand"><img src="assets/bilder/logo.webp" alt="Deutschrap-Quiz" width="1100" height="318"></div>
+<div class="brand"><img src="assets/bilder/logo.webp" alt="Deutschrap-Quiz" width="1100" height="611"></div>
 </header>
 <main>
 <div id="loading" class="card state">Lade Quiz …</div>
@@ -63,6 +63,7 @@
 <script type="module">
 import{createClient}from"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import{STEP_S,sek}from"./assets/clip.js";
+import{fehlertext}from"./assets/netz.js";
 import{sucheSongs}from"./assets/songsuche.js";
 const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT");
 const $=id=>document.getElementById(id);
@@ -81,21 +82,26 @@ function show(id,on=true){$(id).classList.toggle("hidden",!on)}
 function hideAll(){["loading","question","waiting","result","finished"].forEach(i=>show(i,false))}
 async function login(){const{data:{session}}=await supabase.auth.getSession();if(!session)await supabase.auth.signInAnonymously()}
 
+// Abfrage mit Fehler statt leerem Ergebnis, damit ein Funkloch nicht wie "nichts da" aussieht
+async function hol(abfrage){const{data,error}=await abfrage;if(error)throw error;return data}
+
 async function getLobby(){
-const code=new URLSearchParams(location.search).get("lobby");
-const{data}=await supabase.from("lobbies").select("id").eq("code",code).single();
-lobbyId=data.id;
+const code=(new URLSearchParams(location.search).get("lobby")||"").trim().toUpperCase();
+const data=await hol(supabase.from("lobbies").select("id").eq("code",code).maybeSingle());
+lobbyId=data?.id;
+if(lobbyId)return true;
+const a=document.createElement("a");a.href="join.html";a.textContent="Code neu eingeben";
+$("loading").replaceChildren("Diese Lobby gibt es nicht. ",a);
 }
 
 async function getPlayer(){
 const{data:{session}}=await supabase.auth.getSession();
-const{data}=await supabase.from("players").select("id").eq("lobby_id",lobbyId).eq("user_id",session.user.id).maybeSingle();
-return data;
+return hol(supabase.from("players").select("id").eq("lobby_id",lobbyId).eq("user_id",session.user.id).maybeSingle());
 }
 
 // Realtime kann load() mehrfach kurz hintereinander auslösen: nur der jüngste Aufruf darf rendern,
 // und eine Frage wird pro Runde nur einmal aufgebaut (sonst verschwindet z. B. "Antwort gespeichert").
-let loadSeq=0,renderedKey=null;
+let loadSeq=0,renderedKey=null,ergebnisRunde=null,fertigKey=null;
 
 // --- Songraten in Stufen ---
 let gewaehlt=null,suchTimer=null,suchNr=0;
@@ -152,40 +158,52 @@ const{error}=await supabase.rpc("flag_question",{p_round_id:id,p_on:an});
 $("melden").disabled=false;
 if(error&&meldeRunde===id){zeigeMeldung(!an);$("melden").textContent="Hat nicht geklappt, nochmal tippen"}
 };
+let laedt=0;
 async function load(){
 if(!lobbyId)return;
+laedt++;
+// bei einem Funkloch nichts Halbes stehen lassen: der nächste Abgleich baut neu auf.
+// Eine fertig angezeigte Frage bleibt, sonst ginge der getippte Text verloren
+try{await zeigeRunde()}catch(e){console.warn("Laden fehlgeschlagen:",e.message);if(fertigKey!==renderedKey)renderedKey=null}
+finally{laedt--}
+}
+// Handys verpassen Ereignisse, wenn der Bildschirm aus oder das WLAN kurz weg ist: regelmäßig abgleichen
+function abgleich(){if(!laedt&&document.visibilityState==="visible"&&$("finished").classList.contains("hidden"))load()}
+async function zeigeRunde(){
 const my=++loadSeq;
-const{data:r}=await supabase.from("rounds").select("*").eq("lobby_id",lobbyId).eq("status","active").order("started_at",{ascending:false}).limit(1).maybeSingle();
+const r=await hol(supabase.from("rounds").select("*").eq("lobby_id",lobbyId).eq("status","active").order("started_at",{ascending:false}).limit(1).maybeSingle());
 if(my!==loadSeq)return;
 if(!r){
 // keine aktive Runde: Quiz vorbei oder noch nicht gestartet (Realtime-Reihenfolge ist nicht garantiert)
-const{data:l}=await supabase.from("lobbies").select("status").eq("id",lobbyId).single();
+const l=await hol(supabase.from("lobbies").select("status").eq("id",lobbyId).single());
 if(my!==loadSeq)return;
 hideAll();
-if(l?.status==="finished"){show("finished");zeigeStand();return}
+if(l?.status==="finished"){show("finished");await zeigeStand();return}
 $("loading").textContent="Warte auf Host …";show("loading");return}
 const key=r.id+":"+(r.step||1);
 if(round?.id!==r.id&&paused)setPaused(false);
 round=r;ladeMeldung(r);
-if(r.revealed_at)return showResult(r);
+if(r.revealed_at){if(ergebnisRunde!==r.id)await showResult(r);return}
+setPaused(r.paused_remaining_s!=null);
+if(paused)setCountdown(r.paused_remaining_s);
 // pro Runde und Stufe nur einmal aufbauen
 if(renderedKey===key)return;
 renderedKey=key;answered=false;$("answerError").textContent="";
-{const p=await getPlayer();if(p){const{data:mine}=await supabase.from("player_answers").select("id").eq("round_id",r.id).eq("player_id",p.id).eq("step",r.step||1).maybeSingle();if(mine)answered=true}}
+{const p=await getPlayer();if(p&&await hol(supabase.from("player_answers").select("id").eq("round_id",r.id).eq("player_id",p.id).eq("step",r.step||1).maybeSingle()))answered=true}
 const steps=r.step_count>1;
-const{data:q}=await supabase.from("questions").select("*").eq("id",r.question_id).single();
+const q=await hol(supabase.from("questions").select("*").eq("id",r.question_id).single());
 if(renderedKey!==key)return;
 const zitat=q.quiz_type==="quote",tippen=q.answer_mode==="text"&&!(zitat&&r.step>1);
 if(steps){
-const{data:tries}=await supabase.rpc("my_tries",{p_round_id:r.id});
+const tries=await hol(supabase.rpc("my_tries",{p_round_id:r.id}));
 if(renderedKey!==key)return;
 zeigeTipps(tries||[],zitat);
-if(tries?.some(t=>t.result==="correct"||t.step===r.step)){answered=true;return zeigeStufeWarten(tries,r.step>=r.step_count,zitat)}
+if(tries?.some(t=>t.result==="correct"||t.step===r.step)){answered=true;fertigKey=key;return zeigeStufeWarten(tries,r.step>=r.step_count,zitat)}
 }else zeigeTipps([]);
 $("qPill").textContent=steps?`Stufe ${r.step}/${r.step_count} · ${zitat?ZITAT_STUFE[r.step-1]:sek(STEP_S[r.step-1])}`:"Deine Antwort";
 $("waitingTitle").textContent="Antwort ist drin";$("waitingText").textContent="Warte auf die Auflösung am TV …";
-if(answered){hideAll();show("waiting");return}
-const{data:options}=tippen?{data:[]}:zitat?await supabase.rpc("quote_options",{p_round_id:r.id}):await supabase.from("question_options").select("id,option_text,sort_order").eq("question_id",r.question_id).order("sort_order");
+if(answered){fertigKey=key;hideAll();show("waiting");return}
+const options=tippen?[]:await hol(zitat?supabase.rpc("quote_options",{p_round_id:r.id}):supabase.from("question_options").select("id,option_text,sort_order").eq("question_id",r.question_id).order("sort_order"));
 if(renderedKey!==key||answered)return;
 $("questionText").textContent=q.display_text;$("questionText").classList.toggle("zitat",zitat);show("zitatFrage",zitat);
 $("options").innerHTML="";
@@ -193,8 +211,9 @@ show("options",!tippen);show("textForm",tippen);
 show("stufenKnoepfe",steps);show("nochmalButton",!zitat);
 // wartet nach Tipp/Skip auf die nächste Stufe, falls die nicht schon läuft
 const stufeFertig=async()=>{
-const{data:tries}=await supabase.rpc("my_tries",{p_round_id:r.id});
+const{data:tries,error}=await supabase.rpc("my_tries",{p_round_id:r.id});
 if(renderedKey!==key||round?.revealed_at)return;
+if(error){renderedKey=null;return load()}
 answered=true;$("textAnswer").blur();zeigeStufeWarten(tries||[],r.step>=r.step_count,zitat);
 };
 if(steps){
@@ -204,7 +223,7 @@ $("skipButton").disabled=true;$("answerError").textContent="";
 const{error}=await supabase.rpc("skip_step",{p_round_id:r.id,p_step:r.step});
 if(!error||/bereits/.test(error.message))return stufeFertig();
 if(renderedKey!==key)return;
-$("answerError").textContent=error.message;$("skipButton").disabled=/vorbei|abgelaufen/.test(error.message);
+$("answerError").textContent=fehlertext(error);$("skipButton").disabled=/vorbei|abgelaufen/.test(error.message);
 };
 }
 gewaehlt=null;leereVorschlaege();
@@ -221,7 +240,7 @@ const{error}=steps&&!zitat?await supabase.rpc("submit_song_guess",{p_round_id:r.
 if(steps&&(!error||/bereits/.test(error.message)))return stufeFertig();
 if(renderedKey!==key)return;
 if(!error||/bereits/.test(error.message)){answered=true;$("textAnswer").blur();hideAll();show("waiting");return}
-$("answerError").textContent=error.message;
+$("answerError").textContent=fehlertext(error);
 if(!/vorbei|abgelaufen/.test(error.message)){$("textAnswer").disabled=false;$("textSubmit").disabled=false}
 };
 }
@@ -232,12 +251,12 @@ $("options").querySelectorAll("button").forEach(x=>{x.disabled=true;x.classList.
 const{error}=await supabase.rpc("submit_answer",{p_round_id:r.id,p_option_id:o.id});
 if(steps&&(!error||/bereits/.test(error.message)))return stufeFertig();
 if(!error||/bereits/.test(error.message)){answered=true;hideAll();show("waiting");return}
-$("answerError").textContent=error.message;
+$("answerError").textContent=fehlertext(error);
 if(!/vorbei|abgelaufen/.test(error.message))$("options").querySelectorAll("button").forEach(x=>x.disabled=false);
 };
 $("options").appendChild(b);
 });
-hideAll();show("question");
+fertigKey=key;hideAll();show("question");
 // beim Songraten bleibt die Tastatur erst zu, damit „Nochmal“ und „Skip“ sichtbar sind
 if(tippen&&(!steps||zitat))setTimeout(()=>$("textAnswer").focus(),50);
 }
@@ -257,9 +276,9 @@ controlChannel?.send({type:"broadcast",event:"control",payload:{action:"replay"}
 };
 
 async function showResult(r){
-const p=await getPlayer();
-const{data:res,error}=await supabase.rpc("round_results",{p_round_id:r.id});
-if(error){$("resultText").textContent="Auflösung siehe TV";hideAll();show("result");return}
+const[p,res]=await Promise.all([getPlayer(),hol(supabase.rpc("round_results",{p_round_id:r.id}))]);
+if(round?.id!==r.id)return;
+ergebnisRunde=r.id;
 const mine=(res.answers||[]).filter(a=>a.player_id===p?.id);
 const ok=mine.some(a=>a.is_correct);
 const pts=mine.reduce((n,a)=>n+(a.points||0),0);
@@ -269,13 +288,13 @@ $("result").className="card state "+(!mine.length?"":ok?"ok":"bad");
 $("solution").textContent="Richtige Antwort: "+(res.solution??"–");
 if(res.info){const i=document.createElement("p");i.className="info";i.textContent=res.info;$("solution").append(i)}
 hideAll();show("result");
-zeigeStand();
+await zeigeStand();
 }
 
 // Eigener Punktestand und Platz (gleiche Punkte = gleicher Platz)
 async function zeigeStand(){
 const p=await getPlayer();if(!p)return;
-const{data:players}=await supabase.from("players").select("id,score").eq("lobby_id",lobbyId);
+const players=await hol(supabase.from("players").select("id,score").eq("lobby_id",lobbyId));
 const me=players?.find(x=>x.id===p.id);if(!me)return;
 const platz=1+players.filter(x=>x.score>me.score).length;
 document.querySelectorAll(".stand").forEach(e=>e.textContent=`Du hast ${me.score} Punkte · Platz ${platz} von ${players.length}`);
@@ -283,9 +302,12 @@ document.querySelectorAll(".stand").forEach(e=>e.textContent=`Du hast ${me.score
 
 let nachladen=false;
 async function init(){
-await login();await getLobby();await load();
+// ohne Verbindung beim Öffnen weiter versuchen
+for(;;){try{await login();if(!await getLobby())return;break}catch(e){console.warn("Start fehlgeschlagen:",e.message);await new Promise(r=>setTimeout(r,3000))}}
+await load();
+setInterval(abgleich,4000);document.addEventListener("visibilitychange",abgleich);
 supabase.channel("rounds-"+lobbyId).on("postgres_changes",{event:"*",schema:"public",table:"rounds",filter:`lobby_id=eq.${lobbyId}`},load).subscribe();
-supabase.channel("lobby-"+lobbyId).on("postgres_changes",{event:"UPDATE",schema:"public",table:"lobbies",filter:`id=eq.${lobbyId}`},p=>{if(p.new.status==="finished"){hideAll();show("finished");zeigeStand()}}).subscribe();
+supabase.channel("lobby-"+lobbyId).on("postgres_changes",{event:"UPDATE",schema:"public",table:"lobbies",filter:`id=eq.${lobbyId}`},p=>{if(p.new.status==="finished")load()}).subscribe();
 controlChannel=supabase.channel("control-"+lobbyId);
 controlChannel.on("broadcast",{event:"control"},({payload})=>{
 if(payload.action==="time"){
@@ -296,7 +318,7 @@ if(!round&&!nachladen){nachladen=true;load().finally(()=>{nachladen=false})}
 if(payload.action==="pause")setPaused(true);
 if(payload.action==="resume")setPaused(false);
 // Host hat eine Bewertung korrigiert
-if(payload.action==="rescored"&&round?.revealed_at)showResult(round);
+if(payload.action==="rescored"&&round?.revealed_at)showResult(round).catch(()=>{ergebnisRunde=null});
 }).subscribe();
 ["pauseButton","pauseButtonWaiting"].forEach(id=>$(id)?.addEventListener("click",togglePause));
 }
