@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0b0b10">
+<meta name="theme-color" content="#101b21">
 <title>Deutschrap-Quiz – TV</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/style.css">
@@ -12,47 +12,63 @@
 <body class="tv">
 <div class="shell">
 <header class="topbar">
-<div class="brand"><span class="mark">?!</span><span>Deutschrap<span class="accent">-Quiz</span></span></div>
-<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><span class="version">v22</span></div>
+<div class="brand"><img src="assets/bilder/logo.webp" alt="Deutschrap-Quiz" width="1100" height="318"></div>
+<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><span class="version">v23</span></div>
 </header>
 
 <main>
 <section id="start" class="hero">
-<div>
-<h1>Wer kennt<span class="accent">die Szene?</span></h1>
-<p>Fragen auf dem TV, Antworten auf dem Handy.</p>
+<h1>Deutschrap-Quiz</h1>
+<div class="szene">
+<div class="aktion">
 <button id="createLobby">Lobby erstellen</button>
-<p style="margin-top:1.6em"><a href="einzel.html">Allein testen</a></p>
+<a href="einzel.html">Allein testen</a>
+</div>
 </div>
 </section>
 
-<section id="lobby" class="hidden">
-<div class="join-panel">
-<div class="kicker">Scannen &amp; mitspielen</div>
-<div id="qr" aria-label="QR-Code zum Beitreten"></div>
+<section id="lobby" class="hero hidden" data-schritt="einstellungen">
+<div class="szene raum">
+<div class="schirm">
+<div class="einstellungen">
 <div>
-<div class="code-label">Lobby-Code</div>
-<h2 id="lobbyCode"></h2>
+<label>Wie viele spielen mit?</label><div id="spielerzahl" class="choices">
+<label><input type="radio" name="spielerzahl" value="1"><span>1</span></label>
+<label><input type="radio" name="spielerzahl" value="2"><span>2</span></label>
+<label><input type="radio" name="spielerzahl" value="3"><span>3</span></label>
+<label><input type="radio" name="spielerzahl" value="4" checked><span>4</span></label>
 </div>
-<p id="joinLink"></p>
-</div>
-<div class="players-panel card">
-<h2>Spieler <span id="playerCount">0</span></h2>
-<p id="noPlayers" class="empty-hint">Noch niemand da. Handy raus, QR-Code scannen!</p>
-<ul id="players"></ul>
-<div class="settings">
-<div><label>Fragen je Art</label><div id="mix"></div></div>
-<div><label>Zeit pro Frage</label><div class="choices">
+<label>Zeit pro Frage</label><div class="choices">
 <label><input type="radio" name="timeLimit" value="20"><span>20 s</span></label>
 <label><input type="radio" name="timeLimit" value="30"><span>30 s</span></label>
 <label><input type="radio" name="timeLimit" value="40" checked><span>40 s</span></label>
 <label><input type="radio" name="timeLimit" value="60"><span>60 s</span></label>
 <label><input type="radio" name="timeLimit" value="90"><span>90 s</span></label>
-</div></div>
+</div>
 <div id="levelWahl" class="hidden"><label>Wie bekannt sind die Songs beim Songraten?</label><div id="levels" class="choices levels"></div></div>
 </div>
+<div class="spalte">
+<label>Fragen je Art</label><div id="mix"></div>
 <p id="questionPool" class="muted"></p>
-<button id="startQuiz" disabled>Quiz starten</button>
+<button id="weiterZumCode" disabled>Weiter zum QR-Code</button>
+</div>
+</div>
+<div class="beitritt">
+<div id="qr" aria-label="QR-Code zum Beitreten"></div>
+<div>
+<div class="kicker">Scannen &amp; mitspielen</div>
+<div class="code-label">Lobby-Code</div>
+<h2 id="lobbyCode"></h2>
+<p id="dabei"></p>
+<p id="joinLink"></p>
+<button id="zuEinstellungen" class="ghost">← Einstellungen</button>
+</div>
+</div>
+</div>
+<div id="figuren" aria-hidden="true"></div>
+<div class="sofa"></div>
+<ul id="players"></ul>
+<div class="aktion"><button id="startQuiz" disabled>Quiz starten</button></div>
 </div>
 </section>
 
@@ -115,7 +131,7 @@ function code(){const c="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let s="";for(let i=0;
 function sendControl(action,payload={}){controlChannel?.send({type:"broadcast",event:"control",payload:{action,...payload}})}
 // DOM-Hilfsmittel: Text immer über textContent (Spielernamen sind Nutzereingaben)
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n}
-const AV_COLORS=["#ff3d6e","#3d8bff","#ffd23f","#2ee59d","#b07cff","#ff8a3d"];
+const AV_COLORS=["#ff6f4e","#58a9ea","#ffc83d","#4fd0be","#b58be0","#f2a0b5"];
 function avatar(name){const a=el("span","avatar",(name||"?").trim().charAt(0).toUpperCase()||"?");let h=0;for(const c of name||"")h=(h*31+c.charCodeAt(0))>>>0;a.style.setProperty("--av",AV_COLORS[h%AV_COLORS.length]);return a}
 function setCountdown(sec){
 $("countdown").textContent=sec;
@@ -208,6 +224,46 @@ $("lobbyCode").textContent=lobby.code;
 const u=new URL("join.html",location.href);u.search="";u.searchParams.set("lobby",lobby.code);$("joinLink").textContent=u;renderQr(u.toString());
 const h=new URL(location.href);h.searchParams.set("lobby",lobby.code);history.replaceState(null,"",h);
 show("start",false);
+const m=merker(),wunsch=Number(m.spieler||new URLSearchParams(location.search).get("spieler"));
+if(wunsch>=1&&wunsch<=PLAETZE.length)spielerzahl=wunsch;
+$("spielerzahl").querySelector(`[value="${spielerzahl}"]`).checked=true;
+zeigeSchritt(m.schritt==="code"?"code":"einstellungen");zeigeFiguren();
+}
+
+// ---------- Lobby auf der Couch ----------
+// Mitte der Sitzplätze in % der Szenenbreite, je nach Anzahl der Figuren
+const PLAETZE=[[50],[38.5,61.5],[29.5,50,70.5],[24.5,40.6,57.1,73.8]];
+let spielerzahl=4,mitspieler=[];
+// Schritt und Spielerzahl überstehen einen Reload; gemerkt wird nur die aktuelle Lobby
+function merker(){try{const m=JSON.parse(localStorage.getItem("quiz_host_lobby"));return m?.code===lobby.code?m:{}}catch(e){return{}}}
+function merke(){localStorage.setItem("quiz_host_lobby",JSON.stringify({code:lobby.code,schritt:$("lobby").dataset.schritt,spieler:spielerzahl}))}
+function zeigeSchritt(s){
+$("lobby").dataset.schritt=s;merke();
+// Verdeckte Knöpfe sollen auch per Tastatur nicht erreichbar sein
+document.querySelector(".einstellungen").inert=s==="code";
+document.querySelector(".beitritt").inert=$("startQuiz").inert=s!=="code";
+}
+// Figuren von hinten; wer beigetreten ist, dreht sich um. Kommen mehr als erwartet, rücken sie nach.
+function zeigeFiguren(){
+const max=PLAETZE.length,dabei=mitspieler.slice(0,max),n=Math.max(spielerzahl,dabei.length),box=$("figuren");
+while(box.children.length>n)box.lastChild.remove();
+while(box.children.length<n){
+const i=box.children.length+1,f=el("div","figur");
+for(const seite of["hinten","vorn"]){const b=el("img",seite);b.src=`assets/bilder/figur${i}-${seite}.webp`;b.alt="";f.append(b)}
+box.append(f);
+}
+[...box.children].forEach((f,i)=>{f.style.setProperty("--x",PLAETZE[n-1][i]);f.classList.toggle("da",i<dabei.length)});
+const liste=$("players"),alt=new Set([...liste.children].map(li=>li.dataset.id));
+liste.replaceChildren(...dabei.map((p,i)=>{
+const li=el("li",alt.has(p.id)?null:"neu"),haende=el("img","haende");
+li.dataset.id=p.id;li.style.setProperty("--x",PLAETZE[n-1][i]);
+haende.src=`assets/bilder/figur${i+1}-haende.webp`;haende.alt="";
+li.append(haende,el("span","name",p.display_name));return li;
+}));
+const weitere=mitspieler.slice(max).map(p=>p.display_name);
+$("dabei").textContent=!mitspieler.length?`Noch niemand da. ${spielerzahl===1?"Ein Platz ist":spielerzahl+" Plätze sind"} frei.`
+:mitspieler.length<n?`${mitspieler.length} von ${n} sind da`
+:weitere.length?`Außerdem dabei: ${weitere.join(", ")}`:"Alle da, es kann losgehen!";
 }
 
 async function createLobby(){
@@ -238,14 +294,13 @@ setStatus("Quiz wiederhergestellt","success");
 }
 
 let spielerDa=false;
-function startErlauben(){const n=mixSumme();$("startQuiz").disabled=!spielerDa||lobby?.status!=="waiting"||n<1||n>MAX_FRAGEN}
+function startErlauben(){const n=mixSumme(),mixOk=n>=1&&n<=MAX_FRAGEN;$("weiterZumCode").disabled=!mixOk;$("startQuiz").disabled=!mixOk||!spielerDa||lobby?.status!=="waiting"}
 async function loadPlayers(){
 if(!lobby)return;
 const stand=round?.id+":"+round?.step;
 const{data:players}=await supabase.from("players").select("*").eq("lobby_id",lobby.id).order("score",{ascending:false}).order("joined_at");
 if(!players)return;
-$("players").replaceChildren(...players.map(p=>{const li=el("li");li.append(avatar(p.display_name),el("span",null,p.display_name));return li}));
-$("playerCount").textContent=players.length;show("noPlayers",!players.length);
+if(!round){mitspieler=players;zeigeFiguren()}
 spielerDa=players.length>0;startErlauben();
 // Platz mit Gleichstand: gleiche Punkte = gleicher Platz
 const platz=p=>1+players.filter(o=>o.score>p.score).length;
@@ -543,6 +598,9 @@ mixGeaendert();
 }
 $("createLobby").addEventListener("click",loadPool);
 if(new URLSearchParams(location.search).get("lobby"))loadPool();
+$("weiterZumCode").onclick=()=>zeigeSchritt("code");
+$("zuEinstellungen").onclick=()=>zeigeSchritt("einstellungen");
+$("spielerzahl").onchange=e=>{spielerzahl=Number(e.target.value);merke();zeigeFiguren()};
 $("startQuiz").onclick=async()=>{
 const t=Number(picked("timeLimit"))||40;
 $("startQuiz").disabled=true;
