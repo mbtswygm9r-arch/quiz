@@ -54,16 +54,9 @@ try {
   check(/^[A-Z2-9]{5}$/.test(code), `Lobby erstellt (${code})`);
   check(new URL(host.url()).searchParams.get('lobby') === code, 'Lobby-Code steht in der Host-URL');
 
-  for (const [page, name] of [[anna, 'Anna <b>x</b>'], [ben, 'Ben']]) {
-    await page.goto(`${BASE}/join.html?lobby=${code}`);
-    await page.locator('#nameInput').fill(name);
-    await page.getByRole('button', { name: 'Weiter' }).click();
-    // Code steckt im Link: nach dem Namen geht es ohne Code-Seite direkt in die Lobby
-    await page.locator('#wartenBox').waitFor({ state: 'visible', timeout: 20000 });
-  }
-  await host.locator('#players li').nth(1).waitFor({ timeout: 20000 });
-  check((await host.locator('#players b').count()) === 0, 'Spielername wird als Text angezeigt (kein HTML)');
-
+  // Erst die Einstellungen auf dem Fernseher, dann der QR-Code mit der Couch
+  await host.locator('label:has(input[name="spielerzahl"][value="2"])').click();
+  check(await host.locator('.figur').count() === 2, 'Zwei Figuren auf der Couch');
   // Fragen-Mix: höchstens 5 Fragen, je nach Bestand mindestens 2, 40 s
   await host.locator('#mix input').first().waitFor({ timeout: 20000 });
   for (const [art, n] of [['multiple_choice', 2], ['image', 1], ['music', 2], ['music_steps', 0]]) {
@@ -73,6 +66,19 @@ try {
     await feld.blur();
   }
   await host.locator('label:has(input[name="timeLimit"][value="40"])').click();
+  await host.getByRole('button', { name: 'Weiter zum QR-Code' }).click();
+
+  for (const [page, name] of [[anna, 'Anna <b>x</b>'], [ben, 'Ben']]) {
+    await page.goto(`${BASE}/join.html?lobby=${code}`);
+    await page.locator('#nameInput').fill(name);
+    await page.getByRole('button', { name: 'Weiter' }).click();
+    // Code steckt im Link: nach dem Namen geht es ohne Code-Seite direkt in die Lobby
+    await page.locator('#wartenBox').waitFor({ state: 'visible', timeout: 20000 });
+  }
+  await host.locator('#players li').nth(1).waitFor({ timeout: 20000 });
+  check(await host.locator('.figur.da').count() === 2, 'Beide Figuren haben sich umgedreht');
+  check((await host.locator('#players b').count()) === 0, 'Spielername wird als Text angezeigt (kein HTML)');
+
   await host.getByRole('button', { name: 'Quiz starten' }).click();
   await host.locator('#quiz').waitFor({ state: 'visible', timeout: 20000 });
   const total = Number((await host.locator('#questionTotal').innerText()).trim());
