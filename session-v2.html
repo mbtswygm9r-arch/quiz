@@ -21,6 +21,7 @@
 <p class="countdown"><span id="countdown">40</span> s</p>
 </div>
 <div id="timebar" class="timebar"><i></i></div>
+<p id="zitatFrage" class="kicker hidden">Wer rappt das?</p>
 <p id="questionText"></p>
 <div id="options"></div>
 <form id="textForm" class="text-answer hidden" autocomplete="off">
@@ -97,21 +98,22 @@ let loadSeq=0,renderedKey=null;
 // --- Songraten in Stufen ---
 let gewaehlt=null,suchTimer=null,suchNr=0;
 const ERGEBNIS={correct:["✓","ok"],artist:["~","fast"],wrong:["✗","bad"],skip:["⏭","skip"]};
-function zeigeTipps(tries){
+const ZITAT_STUFE=["Frei tippen","4 Antworten","2 Antworten"];
+function zeigeTipps(tries,zitat=false){
 for(const id of["tipps","tippsWarten"])$(id).replaceChildren(...tries.map(t=>{
 const[icon,cls]=ERGEBNIS[t.result]||ERGEBNIS.wrong;
 const li=document.createElement("li");li.className=cls;
-const zeit=document.createElement("b");zeit.textContent=sek(STEP_S[t.step-1]);
+const zeit=document.createElement("b");zeit.textContent=zitat?["Frei","4er","2er"][t.step-1]:sek(STEP_S[t.step-1]);
 const text=document.createElement("span");text.textContent=t.result==="skip"?"Übersprungen":t.text+(t.result==="artist"?" (Künstler stimmt!)":"");
 const i=document.createElement("i");i.textContent=icon;
 li.append(zeit,text,i);return li}));
 }
 // Nach Tipp oder Skip: sofort zeigen, wie es stand, dann auf die nächste Stufe warten
-function zeigeStufeWarten(tries,letzteStufe){
-zeigeTipps(tries);
+function zeigeStufeWarten(tries,letzteStufe,zitat){
+zeigeTipps(tries,zitat);
 const last=tries.at(-1)?.result,geloest=tries.some(t=>t.result==="correct");
 $("waitingTitle").textContent=geloest?"Erraten!":last==="skip"?"Übersprungen":last==="artist"?"Fast! Künstler stimmt":"Leider falsch";
-$("waitingText").textContent=geloest?"Jetzt nichts verraten. Die anderen raten noch.":letzteStufe?"Das war die letzte Stufe. Gleich kommt die Auflösung.":"Sobald alle getippt oder geskippt haben, kommt ein längerer Ausschnitt.";
+$("waitingText").textContent=geloest?"Jetzt nichts verraten. Die anderen raten noch.":letzteStufe?"Das war die letzte Stufe. Gleich kommt die Auflösung.":`Sobald alle getippt oder geskippt haben, ${zitat?`kommen ${round?.step===1?4:2} Antworten zur Auswahl`:"kommt ein längerer Ausschnitt"}.`;
 hideAll();show("waiting");
 }
 function leereVorschlaege(){clearTimeout(suchTimer);suchNr++;$("vorschlaege").replaceChildren();show("vorschlaege",false)}
@@ -153,27 +155,29 @@ if(renderedKey===key)return;
 renderedKey=key;answered=false;$("answerError").textContent="";
 {const p=await getPlayer();if(p){const{data:mine}=await supabase.from("player_answers").select("id").eq("round_id",r.id).eq("player_id",p.id).eq("step",r.step||1).maybeSingle();if(mine)answered=true}}
 const steps=r.step_count>1;
+const{data:q}=await supabase.from("questions").select("*").eq("id",r.question_id).single();
+if(renderedKey!==key)return;
+const zitat=q.quiz_type==="quote",tippen=q.answer_mode==="text"&&!(zitat&&r.step>1);
 if(steps){
 const{data:tries}=await supabase.rpc("my_tries",{p_round_id:r.id});
 if(renderedKey!==key)return;
-zeigeTipps(tries||[]);
-if(tries?.some(t=>t.result==="correct"||t.step===r.step)){answered=true;return zeigeStufeWarten(tries,r.step>=r.step_count)}
+zeigeTipps(tries||[],zitat);
+if(tries?.some(t=>t.result==="correct"||t.step===r.step)){answered=true;return zeigeStufeWarten(tries,r.step>=r.step_count,zitat)}
 }else zeigeTipps([]);
-$("qPill").textContent=steps?`Stufe ${r.step}/${r.step_count} · ${sek(STEP_S[r.step-1])}`:"Deine Antwort";
+$("qPill").textContent=steps?`Stufe ${r.step}/${r.step_count} · ${zitat?ZITAT_STUFE[r.step-1]:sek(STEP_S[r.step-1])}`:"Deine Antwort";
 $("waitingTitle").textContent="Antwort ist drin";$("waitingText").textContent="Warte auf die Auflösung am TV …";
 if(answered){hideAll();show("waiting");return}
-const{data:q}=await supabase.from("questions").select("*").eq("id",r.question_id).single();
-const{data:options}=q.answer_mode==="text"?{data:[]}:await supabase.from("question_options").select("id,option_text,sort_order").eq("question_id",r.question_id).order("sort_order");
+const{data:options}=tippen?{data:[]}:zitat?await supabase.rpc("quote_options",{p_round_id:r.id}):await supabase.from("question_options").select("id,option_text,sort_order").eq("question_id",r.question_id).order("sort_order");
 if(renderedKey!==key||answered)return;
-$("questionText").textContent=q.display_text;
+$("questionText").textContent=q.display_text;$("questionText").classList.toggle("zitat",zitat);show("zitatFrage",zitat);
 $("options").innerHTML="";
-show("options",q.answer_mode!=="text");show("textForm",q.answer_mode==="text");
-show("stufenKnoepfe",steps);
+show("options",!tippen);show("textForm",tippen);
+show("stufenKnoepfe",steps);show("nochmalButton",!zitat);
 // wartet nach Tipp/Skip auf die nächste Stufe, falls die nicht schon läuft
 const stufeFertig=async()=>{
 const{data:tries}=await supabase.rpc("my_tries",{p_round_id:r.id});
 if(renderedKey!==key||round?.revealed_at)return;
-answered=true;$("textAnswer").blur();zeigeStufeWarten(tries||[],r.step>=r.step_count);
+answered=true;$("textAnswer").blur();zeigeStufeWarten(tries||[],r.step>=r.step_count,zitat);
 };
 if(steps){
 $("skipButton").disabled=false;$("skipButton").textContent=r.step<r.step_count?"Skip ⏭":"Aufgeben";
@@ -186,16 +190,16 @@ $("answerError").textContent=error.message;$("skipButton").disabled=/vorbei|abge
 };
 }
 gewaehlt=null;leereVorschlaege();
-$("textAnswer").oninput=steps?()=>{gewaehlt=null;suchen()}:null;
-$("textAnswer").placeholder=steps?"Song suchen …":"Deine Antwort";
-if(q.answer_mode==="text"){
+$("textAnswer").oninput=steps&&!zitat?()=>{gewaehlt=null;suchen()}:null;
+$("textAnswer").placeholder=zitat?"Welcher Rapper?":steps?"Song suchen …":"Deine Antwort";
+if(tippen){
 $("textAnswer").value="";$("textAnswer").disabled=false;$("textSubmit").disabled=false;
 $("textForm").onsubmit=async e=>{
 e.preventDefault();
 const text=$("textAnswer").value.trim();if(!text)return;
 $("textAnswer").disabled=true;$("textSubmit").disabled=true;$("answerError").textContent="";
 leereVorschlaege();
-const{error}=steps?await supabase.rpc("submit_song_guess",{p_round_id:r.id,p_text:gewaehlt?.title??text,p_artist:gewaehlt?.artist??null}):await supabase.rpc("submit_text_answer",{p_round_id:r.id,p_text:text});
+const{error}=steps&&!zitat?await supabase.rpc("submit_song_guess",{p_round_id:r.id,p_text:gewaehlt?.title??text,p_artist:gewaehlt?.artist??null}):await supabase.rpc("submit_text_answer",{p_round_id:r.id,p_text:text});
 if(steps&&(!error||/bereits/.test(error.message)))return stufeFertig();
 if(renderedKey!==key)return;
 if(!error||/bereits/.test(error.message)){answered=true;$("textAnswer").blur();hideAll();show("waiting");return}
@@ -208,7 +212,7 @@ const b=document.createElement("button");b.textContent=o.option_text;b.dataset.k
 b.onclick=async()=>{
 $("options").querySelectorAll("button").forEach(x=>{x.disabled=true;x.classList.toggle("chosen",x===b)});$("answerError").textContent="";
 const{error}=await supabase.rpc("submit_answer",{p_round_id:r.id,p_option_id:o.id});
-if(steps&&!error)return stufeFertig();
+if(steps&&(!error||/bereits/.test(error.message)))return stufeFertig();
 if(!error||/bereits/.test(error.message)){answered=true;hideAll();show("waiting");return}
 $("answerError").textContent=error.message;
 if(!/vorbei|abgelaufen/.test(error.message))$("options").querySelectorAll("button").forEach(x=>x.disabled=false);
@@ -217,7 +221,7 @@ $("options").appendChild(b);
 });
 hideAll();show("question");
 // beim Songraten bleibt die Tastatur erst zu, damit „Nochmal“ und „Skip“ sichtbar sind
-if(q.answer_mode==="text"&&!steps)setTimeout(()=>$("textAnswer").focus(),50);
+if(tippen&&(!steps||zitat))setTimeout(()=>$("textAnswer").focus(),50);
 }
 
 function setPaused(on){
