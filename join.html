@@ -12,12 +12,12 @@
 <div class="shell">
   <header>
     <div class="brand"><img src="assets/bilder/logo.webp" alt="Deutschrap-Quiz" width="1100" height="611"></div>
-    <span class="version">v5.4</span>
+    <span class="version">v5.5</span>
   </header>
   <main>
   <div id="nameBox" class="card">
     <h1>Bist du dabei?</h1>
-    <p class="lead">Wie sollen wir dich nennen?</p>
+    <p class="lead">Nimm immer denselben Namen, dann zählen deine Siege in der Bestenliste.</p>
     <input id="nameInput" type="text" placeholder="Dein Name" maxlength="30" autocomplete="nickname" enterkeyhint="next" />
     <button id="nameButton" type="button">Weiter</button>
     <p id="nameStatus" class="status error"></p>
@@ -53,7 +53,7 @@
     const joinBox = document.getElementById("joinBox");
     const wartenBox = document.getElementById("wartenBox");
     const wartenStatus = document.getElementById("wartenStatus");
-    const VERSION = "v5.4";
+    const VERSION = "v5.5";
     console.log(`[INIT][${VERSION}] Join-Skript geladen`);
     let aktuelleLobbyId = null;
     let aktuellerLobbyCode = null;
@@ -72,6 +72,7 @@
       console.log(`[NAME][${VERSION}] Name eingeben geklickt`);
       const name = nameInput.value.trim();
       if (!name) { nameStatus.textContent = "Bitte Namen eingeben."; return; }
+      nameStatus.textContent = "";
       localStorage.setItem("quiz_player_name", name);
       const urlCode = new URLSearchParams(window.location.search).get("lobby");
       if (urlCode) {
@@ -80,9 +81,10 @@
         codeInput.value = urlCode.toUpperCase();
         nameButton.disabled = true;
         nameButton.textContent = "Trete bei …";
-        const beigetreten = await lobbyBeitreten();
-        nameBox.style.display = "none";
-        if (!beigetreten) joinBox.style.display = "block";
+        if (!await lobbyBeitreten()) {
+          nameBox.style.display = "none";
+          joinBox.style.display = "block";
+        }
         return;
       }
       nameBox.style.display = "none";
@@ -107,6 +109,17 @@
         console.error(`[JOIN][${VERSION}] Fehler:`, error);
         joinStatus.textContent = `Fehler: ${fehlertext(error)}`;
         joinButton.disabled = false;
+        // Name schon vergeben: zurück zur Namenseingabe
+        if (/^Den Namen gibt es/.test(error.message)) {
+          nameStatus.textContent = error.message;
+          joinStatus.textContent = "";
+          joinBox.style.display = "none";
+          nameBox.style.display = "block";
+          nameButton.disabled = false;
+          nameButton.textContent = "Weiter";
+          nameInput.select();
+          return true;
+        }
         return false;
       }
     }
