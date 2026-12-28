@@ -350,7 +350,7 @@ body.phone{font-size:17px}
 .phone #options.zeitleiste button{--opt:var(--gold);min-height:48px;padding:4px 10px;font-size:1.05rem}
 .phone #options.zeitleiste button::before{width:32px;height:32px}
 .phone .zeitleiste .karte{display:flex;align-items:center;gap:14px;padding:7px 14px;border-radius:14px;background:var(--surface);border:2px solid var(--line);font-weight:700;line-height:1.2;overflow-wrap:anywhere}
-.phone .zeitleiste .karte b{font-family:var(--display);font-weight:400;font-size:1.35rem;color:var(--gold)}
+.phone .zeitleiste .karte b{flex:none;font-family:var(--display);font-weight:400;font-size:1.35rem;color:var(--gold)}
 .phone .zeitleiste .karte small{display:block;font-weight:600;color:var(--muted)}
 .tv .zeitleiste{display:flex;gap:1.2em}
 .tv .zeitleiste .karte{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:.1em;padding:.7em 1em;border-radius:16px;background:var(--surface-2);border:var(--kontur);box-shadow:0 5px 0 var(--ink);font-weight:800;font-size:1.15em;line-height:1.2;overflow-wrap:anywhere}
@@ -358,6 +358,33 @@ body.phone{font-size:17px}
 .tv .zeitleiste .karte small{font-size:.85em;color:var(--muted)}
 .tv .zeitleiste .karte.neu{background:var(--ok);color:#03261a;animation:slam .45s cubic-bezier(.2,1.5,.4,1)}
 .tv .zeitleiste .karte.neu b,.tv .zeitleiste .karte.neu small{color:inherit}
+/* Modus Zeitleiste: am TV eine Reihe je Spieler, auf dem Handy die eigenen Karten */
+.jahre{display:flex;flex-wrap:wrap;align-items:center;gap:.35em}
+.jahre b{padding:.22em .5em;border-radius:.4em;border:.12em solid var(--ink);background:var(--creme);color:var(--ink);font-family:var(--display);font-weight:400;line-height:1.1;font-variant-numeric:tabular-nums}
+.jahre b.neu{background:var(--ok);animation:slam .45s cubic-bezier(.2,1.5,.4,1)}
+.tv .regeln{margin:.6em 0 0;padding-left:1.3em;display:grid;gap:.45em;line-height:1.3;font-weight:700}
+.tv .regeln li::marker{color:var(--gold);font-family:var(--display)}
+.tv .zeit :is(#playerStatus,.of,#questionTotal,#answers){display:none}
+.tv .leisten{list-style:none;margin:0;padding:0;display:grid;gap:.5em}
+.tv .leisten li{display:grid;grid-template-columns:auto 8em 3.4em minmax(0,1fr) 1.4em;align-items:center;gap:.7em;padding:.4em .8em;border-radius:14px;background:var(--surface);border:3px solid var(--line);font-weight:800;font-size:1.15em}
+.tv .leisten li:is(.fertig,.richtig){border-color:var(--ok)}
+.tv .leisten li.richtig{background:var(--ok-bg)}
+.tv .leisten .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tv .leisten .zahl{font-family:var(--display);font-weight:400;color:var(--muted);text-align:right}
+.tv .leisten .zahl.vorn{color:var(--gold)}
+.tv .leisten .daneben{color:var(--bad);margin-left:.4em}
+.tv .leisten:has(li:nth-child(5)) li{font-size:.92em;padding:.2em .8em}
+.tv .zeit .eq{justify-content:flex-start;margin-bottom:0}
+.tv .zeit #replayButton{align-self:flex-start}
+/* ab fünf Leuten Platz sparen, damit alle Reihen auf den Fernseher passen */
+.tv .zeit:has(.leisten li:nth-child(5)) .eq,.tv .zeit:has(.leisten li:nth-child(5)):has(#reveal:not(.hidden)) #questionText{display:none}
+.tv .song-karte{display:flex;align-items:center;gap:.7em}
+.tv .song-karte b{font-weight:400;font-size:1.9em;line-height:1}
+.tv #correctAnswer .song-karte small{font-size:.6em;letter-spacing:0}
+.phone .loesung .jahre{justify-content:center;margin-top:14px;font-size:.95rem}
+.phone .legen{position:sticky;bottom:10px;z-index:2}
+.phone .legen:disabled{opacity:1;filter:saturate(.35) brightness(.65)}
+.phone #options.zeitleiste button.chosen{--opt:var(--ok)}
 .phone #answerError{text-align:center;font-weight:700;margin:0;min-height:1.2em}
 
 /* Kleine Handys: alle Antworten und Skip ohne Scrollen */

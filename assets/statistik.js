@@ -1,5 +1,5 @@
 // Statistik nach dem Spiel und ewige Bestenliste (game_stats und leaderboard in der DB)
-const ARTEN={multiple_choice:"Textfragen",image:"Bilderrätsel",music:"Song läuft",music_steps:"Songraten",quote:"Rapzitate",song_facts:"Songwissen"};
+const ARTEN={multiple_choice:"Textfragen",image:"Bilderrätsel",music:"Song läuft",music_steps:"Songraten",quote:"Rapzitate",song_facts:"Songwissen",timeline:"Zeitleiste"};
 const PLATZ_AM_TV=8;
 // Texte immer über textContent, Spielernamen sind Nutzereingaben
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n}

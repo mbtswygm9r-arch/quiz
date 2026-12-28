@@ -35,6 +35,7 @@
 <button type="button" id="skipButton" class="ghost">Skip ⏭</button>
 </div>
 <ul id="tipps" class="tipps"></ul>
+<button type="button" id="legenButton" class="legen hidden">Tippe auf einen Platz</button>
 <div class="pausebar"><button id="pauseButton" class="ghost">Pause</button></div>
 </div>
 <div id="waiting" class="card state hidden">
@@ -66,6 +67,7 @@ import{createClient}from"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+e
 import{STEP_S,sek}from"./assets/clip.js";
 import{fehlertext}from"./assets/netz.js";
 import{sucheSongs}from"./assets/songsuche.js";
+import{einsortieren,jahre,platzText}from"./assets/zeitleiste.js";
 import{meineStatistik}from"./assets/statistik.js";
 const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT");
 const $=id=>document.getElementById(id);
@@ -160,6 +162,51 @@ const{error}=await supabase.rpc("flag_question",{p_round_id:id,p_on:an});
 $("melden").disabled=false;
 if(error&&meldeRunde===id){zeigeMeldung(!an);$("melden").textContent="Hat nicht geklappt, nochmal tippen"}
 };
+// --- Modus Zeitleiste: Song in die eigenen Karten einsortieren ---
+// ziel = Karten zum Gewinnen, null = normales Quiz; steht fest, sobald das Spiel läuft
+let ziel;
+async function ladeZiel(){if(ziel===undefined)ziel=(await hol(supabase.from("lobbies").select("*").eq("id",lobbyId).single())).timeline_target??null}
+async function ladeLeiste(){
+const[p,z]=await Promise.all([getPlayer(),hol(supabase.rpc("timeline_state",{p_lobby_id:lobbyId}))]);
+return{...z,ich:z.players.find(x=>x.id===p?.id)};
+}
+async function zeigeEinsortieren(r,key){
+const{ich,target}=await ladeLeiste();
+if(renderedKey!==key||answered||!ich)return;
+const karten=ich.cards,legen=$("legenButton");
+$("qPill").textContent=`${karten.length} von ${target} Karten`;
+$("questionText").textContent="Wann kam dieser Song raus?";$("questionText").classList.remove("zitat");show("zitatFrage",false);
+show("textForm",false);show("options");show("stufenKnoepfe");show("nochmalButton");show("skipButton",false);show("legenButton");
+let platz=null;
+legen.disabled=true;legen.textContent="Tippe auf einen Platz";
+$("options").classList.add("zeitleiste");
+$("options").replaceChildren(...einsortieren(karten,n=>{platz=n;legen.disabled=false;legen.textContent=`${platzText(karten,n).replace(/^./,c=>c.toUpperCase())} einsortieren`}));
+legen.onclick=async()=>{
+const knoepfe=[legen,...$("options").querySelectorAll("button")];
+knoepfe.forEach(b=>{b.disabled=true});$("answerError").textContent="";
+const{error}=await supabase.rpc("submit_timeline",{p_round_id:r.id,p_platz:platz});
+if(renderedKey!==key||round?.revealed_at)return;
+if(!error||/bereits/.test(error.message)){answered=true;zeigeKarteLiegt();return}
+$("answerError").textContent=fehlertext(error);
+if(!/vorbei|abgelaufen/.test(error.message))knoepfe.forEach(b=>{b.disabled=false});
+};
+fertigKey=key;hideAll();show("question");scrollTo(0,0);
+}
+function zeigeKarteLiegt(){$("waitingTitle").textContent="Karte liegt";$("waitingText").textContent="Warte auf die Auflösung am TV …";hideAll();show("waiting");scrollTo(0,0)}
+async function zeigeKartenErgebnis(r){
+const{ich,song}=await ladeLeiste();
+if(round?.id!==r.id||!ich)return;
+ergebnisRunde=r.id;
+const t=ich.tipp;
+$("resultText").textContent=!t?"Keine Antwort abgegeben.":t.richtig?"✓ Karte gewonnen!":"✗ Leider falsch.";
+$("resultText").className=!t?"":t.richtig?"richtig":"falsch";
+$("result").className="card state "+(!t?"":t.richtig?"ok":"bad");
+$("solution").textContent=song?`${song.jahr}: ${song.title} – ${song.artist}`:"–";
+if(t&&!t.richtig){const i=document.createElement("p");i.className="info";i.textContent="Dein Platz: "+t.text;$("solution").append(i)}
+$("solution").append(jahre(ich.cards));
+hideAll();show("result");scrollTo(0,0);
+await zeigeStand();
+}
 let laedt=0;
 async function load(){
 if(!lobbyId)return;
@@ -180,8 +227,10 @@ if(!r){
 const l=await hol(supabase.from("lobbies").select("status").eq("id",lobbyId).single());
 if(my!==loadSeq)return;
 hideAll();
-if(l?.status==="finished"){show("finished");await zeigeStand();await zeigeMeineStatistik();return}
+if(l?.status==="finished"){show("finished");await ladeZiel();await zeigeStand();await zeigeMeineStatistik();return}
 $("loading").textContent="Warte auf Host …";show("loading");return}
+await ladeZiel();
+if(my!==loadSeq)return;
 const key=r.id+":"+(r.step||1);
 if(round?.id!==r.id&&paused)setPaused(false);
 round=r;ladeMeldung(r);
@@ -192,6 +241,11 @@ if(paused)setCountdown(r.paused_remaining_s);
 if(renderedKey===key)return;
 renderedKey=key;answered=false;$("answerError").textContent="";
 {const p=await getPlayer();if(p&&await hol(supabase.from("player_answers").select("id").eq("round_id",r.id).eq("player_id",p.id).eq("step",r.step||1).maybeSingle()))answered=true}
+if(ziel){
+zeigeTipps([]);
+if(!answered)return zeigeEinsortieren(r,key);
+fertigKey=key;return zeigeKarteLiegt();
+}
 const steps=r.step_count>1;
 const q=await hol(supabase.from("questions").select("*").eq("id",r.question_id).single());
 if(renderedKey!==key)return;
@@ -212,7 +266,7 @@ if(renderedKey!==key||answered)return;
 $("questionText").textContent=q.display_text;$("questionText").classList.toggle("zitat",zitat);show("zitatFrage",zitat);
 $("options").innerHTML="";$("options").classList.toggle("zeitleiste",Boolean(karten));
 show("options",!tippen);show("textForm",tippen);
-show("stufenKnoepfe",steps);show("nochmalButton",!zitat);
+show("stufenKnoepfe",steps);show("nochmalButton",!zitat);show("skipButton");show("legenButton",false);
 // wartet nach Tipp/Skip auf die nächste Stufe, falls die nicht schon läuft
 const stufeFertig=async()=>{
 const{data:tries,error}=await supabase.rpc("my_tries",{p_round_id:r.id});
@@ -285,6 +339,7 @@ controlChannel?.send({type:"broadcast",event:"control",payload:{action:"replay"}
 };
 
 async function showResult(r){
+if(ziel)return zeigeKartenErgebnis(r);
 const[p,res]=await Promise.all([getPlayer(),hol(supabase.rpc("round_results",{p_round_id:r.id}))]);
 if(round?.id!==r.id)return;
 ergebnisRunde=r.id;
@@ -302,6 +357,12 @@ await zeigeStand();
 
 // Eigener Punktestand und Platz (gleiche Punkte = gleicher Platz)
 async function zeigeStand(){
+if(ziel){
+const{ich,players,target}=await ladeLeiste();if(!ich)return;
+const n=ich.cards.length,platz=1+players.filter(p=>p.cards.length>n).length;
+document.querySelectorAll(".stand").forEach(e=>e.textContent=`Du hast ${n} von ${target} Karten · Platz ${platz} von ${players.length}`);
+return;
+}
 const p=await getPlayer();if(!p)return;
 const players=await hol(supabase.from("players").select("id,score").eq("lobby_id",lobbyId));
 const me=players?.find(x=>x.id===p.id);if(!me)return;
