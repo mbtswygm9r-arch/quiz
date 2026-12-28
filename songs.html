@@ -44,12 +44,21 @@
 <div class="actions" style="margin-top:16px"><button id="speichern">Speichern</button></div>
 <p id="meldung" role="status"></p>
 </section>
+
+<section class="card">
+<h2>Schwierigkeit bestimmen</h2>
+<p class="klein">Teilt gespeicherte Songs in Easy, Medium, Hard, Expert und Impossible ein, je nachdem, wie viel sie gerade bei Deezer gehört werden. Neue Songs werden nach dem Speichern automatisch eingeteilt. Von Hand gesetzte Werte bleiben, ändern kannst du sie im Backoffice.</p>
+<div class="actions"><button id="einteilen">Songs ohne Schwierigkeit einteilen</button><button id="einteilenStopp" class="ghost hidden">Stopp</button></div>
+<p id="einteilenStatus" role="status"></p>
+</section>
 </div>
 </div>
 
 <script type="module">
 import{createClient}from"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import{ABSTAND_MS,STARTLISTE,leseZeilen,sucheSongs,planeAbfragen,schluessel,alsFrage}from"./assets/song-import.js";
+import{bestimmeLevel}from"./assets/schwierigkeit.js";
+import{hole}from"./assets/songsuche.js";
 // gleiche Anmeldung wie admin.html
 const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT",{auth:{storageKey:"quiz-admin-auth"}});
 const $=id=>document.getElementById(id);
@@ -220,12 +229,37 @@ for(const s of teil)zeilen.get(s.key).row.remove();
 text("meldung",`${gespeichert} von ${wahl.length} gespeichert …`);
 }
 text("meldung",`${gespeichert} Songs gespeichert. Du findest sie im Backoffice.`,"success");
+teileEin();
 }catch(e){text("meldung",`${gespeichert} gespeichert, dann Fehler: ${e.message}`,"error")}
 laeuft=false;
 if(stand.pos>=stand.plan.length&&!stand.songs.length){stand=null;merken()}
 knoepfe();
 }
 
+// Schwierigkeit für alle Songs, die noch keine haben. Ein zweiter Lauf macht dort weiter, wo der erste aufgehört hat
+let teilt=false,einteilenGestoppt=false,nochmalEinteilen=false;
+async function teileEin(){
+if(teilt){nochmalEinteilen=true;return}
+teilt=true;einteilenGestoppt=nochmalEinteilen=false;
+$("einteilen").disabled=true;$("einteilenStopp").classList.remove("hidden");text("einteilenStatus","Lade Songs …");
+try{
+const{data,error}=await supabase.rpc("admin_questions");
+if(error)throw error;
+const songs=(data||[]).filter(f=>f.quiz_type==="music_steps"&&f.difficulty==null&&f.artist&&f.answers?.length).map(f=>({id:f.id,titel:f.answers,kuenstler:f.artist}));
+const e=await bestimmeLevel(songs,{hole,
+speichere:async(difficulty,ids)=>{const{error}=await supabase.from("questions").update({difficulty}).in("id",ids).is("difficulty",null);if(error)throw error},
+weiter:n=>{text("einteilenStatus",`${n} von ${songs.length} Songs geprüft …`);return!einteilenGestoppt}});
+const teile=[`${e.gesetzt} Songs eingeteilt`];
+if(e.unbekannt)teile.push(`${e.unbekannt} bei Deezer nicht gefunden (im Backoffice von Hand möglich)`);
+if(e.fehler)teile.push(`${e.fehler} ohne Antwort von Deezer, später noch einmal versuchen`);
+text("einteilenStatus",(e.abgebrochen?"Gestoppt: ":"Fertig: ")+teile.join(", ")+".",e.fehler?"error":"success");
+}catch(e){text("einteilenStatus","Fehler: "+e.message,"error")}
+teilt=false;$("einteilen").disabled=false;$("einteilenStopp").classList.add("hidden");
+if(nochmalEinteilen&&!einteilenGestoppt)teileEin();
+}
+
+$("einteilen").onclick=teileEin;
+$("einteilenStopp").onclick=()=>{einteilenGestoppt=true};
 $("suchen").onclick=neuerImport;
 $("weiter").onclick=laufe;
 // Listen werden angehängt, damit sich mehrere in einem Lauf importieren lassen

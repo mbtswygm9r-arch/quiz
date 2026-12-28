@@ -22,7 +22,7 @@ offen.get(e.data?.id)?.(e.data.daten);offen.delete(e.data?.id);
 f.srcdoc=RAHMEN;document.body.append(f);
 });
 }
-async function hole(url){
+export async function hole(url){
 const w=await starte(),id=++nr;
 return new Promise(ok=>{offen.set(id,ok);w.postMessage({id,url},"*")});
 }

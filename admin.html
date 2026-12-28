@@ -115,6 +115,8 @@
 <div id="artistFeld" class="hidden">
 <label for="artist">Künstler</label>
 <input id="artist" placeholder="z. B. Sido">
+<label for="difficulty">Schwierigkeit (wie bekannt der Song ist)</label>
+<select id="difficulty"><option value="">noch nicht bestimmt</option></select>
 </div>
 <label for="richtigeAntworten" id="antwortenLabel">Richtige Antworten (eine pro Zeile, z. B. „Bushido“ und „Sonny Black“)</label>
 <textarea id="richtigeAntworten" rows="4" placeholder="Bushido&#10;Sonny Black"></textarea>
@@ -147,7 +149,7 @@
 
 <section class="card">
 <h2>Fragen</h2>
-<input id="listeSuche" type="search" placeholder="Fragen durchsuchen (Text, Antwort, Künstler)" aria-label="Fragen durchsuchen" class="hidden">
+<input id="listeSuche" type="search" placeholder="Fragen durchsuchen (Text, Antwort, Künstler, Schwierigkeit)" aria-label="Fragen durchsuchen" class="hidden">
 <p id="listeStand" class="klein"></p>
 <div id="liste"></div>
 </section>
@@ -157,12 +159,15 @@
 <script type="module">
 import{createClient}from"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import{STEP_S,sek,spieleClip}from"./assets/clip.js";
+import{LEVEL}from"./assets/schwierigkeit.js";
 import{songname}from"./assets/songsuche.js";
 // eigener Speicher-Schlüssel, damit der Admin-Login nicht die anonyme Host-/Spieler-Sitzung im selben Browser ersetzt
 const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT",{auth:{storageKey:"quiz-admin-auth"}});
 const $=id=>document.getElementById(id);
 let bearbeiteId=null,fragen=[];
 const TYP_NAME={multiple_choice:"Textfrage",image:"Bilderrätsel",music:"Musik",music_steps:"Songraten ab 0,5 s"};
+
+LEVEL.forEach((name,i)=>$("difficulty").add(new Option(name,i+1)));
 
 function meldung(t,cls=""){const m=$("meldung");m.textContent=t;m.className=cls}
 function show(id,on=true){$(id).classList.toggle("hidden",!on)}
@@ -237,7 +242,7 @@ const liste=$("liste");liste.replaceChildren();
 $("listeSuche").classList.toggle("hidden",!fragen.length);$("listeStand").textContent="";
 if(!fragen.length){liste.appendChild(el("p",null,"Noch keine Fragen."));return}
 const worte=$("listeSuche").value.toLowerCase().split(/\s+/).filter(Boolean);
-const passend=worte.length?fragen.filter(f=>{const t=[f.display_text,f.artist,...(f.answers||[]),...(f.options||[]).map(o=>o.option_text)].join(" ").toLowerCase();return worte.every(w=>t.includes(w))}):fragen;
+const passend=worte.length?fragen.filter(f=>{const t=[f.display_text,f.artist,LEVEL[f.difficulty-1],...(f.answers||[]),...(f.options||[]).map(o=>o.option_text)].join(" ").toLowerCase();return worte.every(w=>t.includes(w))}):fragen;
 $("listeStand").textContent=worte.length?`${passend.length} von ${fragen.length} Fragen`:`${fragen.length} Fragen`;
 for(const f of passend.slice(0,sichtbar)){
 const box=el("div","frage");
@@ -247,6 +252,7 @@ const musik=f.quiz_type==="music"||f.quiz_type==="music_steps";
 box.appendChild(el("span","tag"+(musik?" music":""),(TYP_NAME[f.quiz_type]||f.quiz_type)+(musik?` · ${f.media_type||"?"}`:"")));
 if(f.quiz_type==="image"&&!f.image_url&&!f.media_url)box.appendChild(el("span","tag fehlt","Bild fehlt"));
 box.appendChild(el("span","tag",f.answer_mode==="text"?"Freitext":"Multiple Choice"));
+if(f.quiz_type==="music_steps"){const l=el("span","tag",LEVEL[f.difficulty-1]??"ohne Schwierigkeit");l.dataset.level=f.difficulty??"";box.appendChild(l)}
 const opts=el("div","optionen");
 if(f.answer_mode==="text")(f.answers.length?f.answers.map(a=>f.artist?`${a} – ${f.artist}`:a):["(keine richtige Antwort hinterlegt)"]).forEach(t=>opts.appendChild(el("div","klein korrekt","✓ "+t)));
 else f.options.forEach(o=>opts.appendChild(el("div","klein"+(o.is_correct?" korrekt":""),`${o.is_correct?"✓":"•"} ${o.option_text}`)));
@@ -262,7 +268,7 @@ $("listeSuche").oninput=()=>{sichtbar=SCHRITT;zeigeListe()};
 
 function formularLeeren(){
 bearbeiteId=null;$("formTitle").textContent="Neue Frage";
-for(const id of["artist","frageText","mediaUrl","imageUrl","mediaDuration","richtigeAntworten","testAntwort","itunesSuche"])$(id).value="";
+for(const id of["artist","difficulty","frageText","mediaUrl","imageUrl","mediaDuration","richtigeAntworten","testAntwort","itunesSuche"])$(id).value="";
 $("mediaStart").value="0";$("toleranz").value="";$("bildDatei").value="";$("testErgebnis").textContent="";
 [...document.querySelectorAll(".option")].forEach(i=>i.value="");
 document.querySelector('input[name=richtig][value="0"]').checked=true;
@@ -283,7 +289,7 @@ $("imageUrl").value=f.image_url||(f.media_type==="image"?f.media_url||"":"");
 $("mediaStart").value=f.media_start_s??0;
 $("mediaDuration").value=f.media_duration_s??"";
 $("toleranz").value=f.typo_tolerance??"";
-$("richtigeAntworten").value=(f.answers||[]).join("\n");$("artist").value=f.artist||"";
+$("richtigeAntworten").value=(f.answers||[]).join("\n");$("artist").value=f.artist||"";$("difficulty").value=f.difficulty??"";
 const inputs=[...document.querySelectorAll(".option")];
 f.options.forEach((o,i)=>{if(inputs[i])inputs[i].value=o.option_text});
 const richtig=f.options.findIndex(o=>o.is_correct);
@@ -417,6 +423,7 @@ media_url:musik?$("mediaUrl").value.trim():null,
 media_start_s:musik?Math.max(0,Number($("mediaStart").value)||0):0,
 media_duration_s:typ==="music"&&dauer?Math.max(1,Number(dauer)):null,
 image_url:typ==="image"?$("imageUrl").value.trim():null,
+difficulty:typ==="music_steps"?Number($("difficulty").value)||null:null,
 typo_tolerance:$("toleranz").value===""?null:Number($("toleranz").value)
 };
 try{

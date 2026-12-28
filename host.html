@@ -13,7 +13,7 @@
 <div class="shell">
 <header class="topbar">
 <div class="brand"><span class="mark">?!</span><span>Deutschrap<span class="accent">-Quiz</span></span></div>
-<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><span class="version">v20</span></div>
+<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><span class="version">v21</span></div>
 </header>
 
 <main>
@@ -49,6 +49,7 @@
 <label><input type="radio" name="timeLimit" value="60"><span>60 s</span></label>
 <label><input type="radio" name="timeLimit" value="90"><span>90 s</span></label>
 </div></div>
+<div id="levelWahl" class="hidden"><label>Wie bekannt sind die Songs beim Songraten?</label><div id="levels" class="choices levels"></div></div>
 </div>
 <p id="questionPool" class="muted"></p>
 <button id="startQuiz" disabled>Quiz starten</button>
@@ -57,7 +58,7 @@
 
 <section id="quiz" class="hidden">
 <div class="q-head">
-<div class="q-tags"><h2 class="pill gold">Frage <span id="questionNumber"></span><span class="of">/</span><span id="questionTotal"></span></h2><span id="stepInfo" class="pill hidden"></span></div>
+<div class="q-tags"><h2 class="pill gold">Frage <span id="questionNumber"></span><span class="of">/</span><span id="questionTotal"></span></h2><span id="stepInfo" class="pill hidden"></span><span id="levelInfo" class="pill hidden"></span></div>
 <div id="clock" class="clock"><span id="countdown">40</span><span class="unit">s</span></div>
 </div>
 <div id="timebar" class="timebar"><i></i></div>
@@ -92,6 +93,7 @@
 <script type="module">
 import{createClient}from"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import{STEP_S,sek,spieleClip,stoppeClip}from"./assets/clip.js";
+import{LEVEL}from"./assets/schwierigkeit.js";
 const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT");
 const $=id=>document.getElementById(id);
 let currentQ=null,questionNo=0,snippetTimer=null,stepping=false;
@@ -300,7 +302,10 @@ const{count}=await supabase.from("rounds").select("id",{count:"exact",head:true}
 questionNo=count??0;$("questionNumber").textContent=count;
 $("questionTotal").textContent=lobby.question_count??3;
 $("questionText").textContent=q.display_text;
-currentQ=q;renderStepInfo();startMedia();
+currentQ=q;renderStepInfo();
+const level=q.quiz_type==="music_steps"?LEVEL[q.difficulty-1]:null;
+show("levelInfo",Boolean(level));$("levelInfo").textContent=level??"";$("levelInfo").dataset.level=q.difficulty??"";
+startMedia();
 $("reveal").classList.add("hidden");
 $("nextButton").disabled=false;$("nextButton").textContent=isLastQuestion()?"Zum Endstand":"Nächste Frage";
 $("revealButton").disabled=Boolean(r.revealed_at);
@@ -483,18 +488,50 @@ const n=mixSumme();
 $("questionPool").textContent=n===0?"Wähle mindestens eine Frage aus.":n>MAX_FRAGEN?`${n} Fragen gewählt, höchstens ${MAX_FRAGEN} sind möglich.`:`${n} ${n===1?"Frage":"Fragen"} insgesamt, zufällig gemischt`;
 startErlauben();
 }
+// Schwierigkeit fürs Songraten. Alle Level gewählt = kein Filter, dann sind auch Songs ohne Level dabei
+let levelZahlen=[],levels=new Set();
+const levelFilter=()=>levels.size<LEVEL.length?[...levels].sort():null;
+const songZahl=alle=>levelFilter()?.reduce((n,l)=>n+levelZahlen[l-1],0)??alle;
+function zeigeLevels(geaendert){
+// ohne eingestufte Songs (oder vor der Migration) gibt es nichts zu wählen
+levels=new Set(LEVEL.map((_,i)=>i+1));
+if(!levelZahlen.some(Boolean))return;
+let wahl=[];
+try{wahl=JSON.parse(localStorage.getItem("quiz_song_levels"))||[]}catch{}
+wahl=wahl.filter(l=>levelZahlen[l-1]);
+if(wahl.length)levels=new Set(wahl);
+$("levels").replaceChildren(...LEVEL.map((name,i)=>{
+const f=el("input"),label=el("label"),chip=el("span",null,name);
+f.type="checkbox";f.value=i+1;f.checked=levels.has(i+1);f.disabled=!levelZahlen[i];chip.dataset.level=i+1;
+chip.append(el("small",null,levelZahlen[i]));
+f.onchange=()=>{
+f.checked?levels.add(i+1):levels.delete(i+1);
+// mindestens ein Level mit Songs bleibt gewählt
+if(![...levels].some(l=>levelZahlen[l-1])){levels.add(i+1);f.checked=true}
+localStorage.setItem("quiz_song_levels",JSON.stringify([...levels]));geaendert();
+};
+label.append(f,chip);return label}));
+show("levelWahl");
+}
 async function loadPool(){
-const zahlen=await Promise.all(ARTEN.map(([art])=>supabase.from("questions").select("id",{count:"exact",head:true}).eq("quiz_type",art)));
+const zaehle=()=>supabase.from("questions").select("id",{count:"exact",head:true});
+const[zahlen,jeLevel]=await Promise.all([Promise.all(ARTEN.map(([art])=>zaehle().eq("quiz_type",art))),Promise.all(LEVEL.map((_,i)=>zaehle().eq("quiz_type","music_steps").eq("difficulty",i+1)))]);
+levelZahlen=jeLevel.map(z=>z.count??0);
 if(zahlen.some(z=>z.count==null))return setStatus("Fragen konnten nicht gezählt werden. Bitte Seite neu laden.","error");
 $("mix").replaceChildren();
+let songsNeu=()=>{};
+zeigeLevels(()=>songsNeu());
 ARTEN.forEach(([art,name],i)=>{
-const max=zahlen[i].count;if(!max)return;
+if(!zahlen[i].count)return;
+const grenze=()=>art==="music_steps"?songZahl(zahlen[i].count):zahlen[i].count;
+let max=grenze();
 const f=el("input");f.type="number";f.id="mix-"+art;f.min=0;f.max=max;f.inputMode="numeric";f.setAttribute("aria-label",`Anzahl ${name}`);
 const setze=v=>{f.value=Math.min(max,Math.max(0,Math.round(v)||0));mixGeaendert()};
 const merke=()=>{mix[art]=Number(f.value);localStorage.setItem("quiz_mix",JSON.stringify(mix))};
 f.onchange=()=>{setze(Number(f.value));merke()};
 const knopf=(t,d,titel)=>{const b=el("button","",t);b.type="button";b.setAttribute("aria-label",`${name}: ${titel}`);b.onclick=()=>{setze(Number(f.value)+d);merke()};return b};
 const zeile=el("div","mix-zeile"),text=el("span","mix-name",name);text.append(el("small","",`von ${max}`));
+if(art==="music_steps")songsNeu=()=>{f.max=max=grenze();text.lastChild.textContent=`von ${max}`;setze(mix[art]??3)};
 zeile.append(text,knopf("−",-1,"eine weniger"),f,knopf("+",1,"eine mehr"));
 $("mix").append(zeile);mixFelder[art]=f;setze(mix[art]??3);
 });
@@ -505,7 +542,8 @@ if(new URLSearchParams(location.search).get("lobby"))loadPool();
 $("startQuiz").onclick=async()=>{
 const t=Number(picked("timeLimit"))||40;
 $("startQuiz").disabled=true;
-const{data,error}=await supabase.rpc("start_lobby",{p_code:lobby.code,p_question_count:mixSumme(),p_time_limit_s:t,p_type_counts:mixWerte()});
+const filter=levelFilter();
+const{data,error}=await supabase.rpc("start_lobby",{p_code:lobby.code,p_question_count:mixSumme(),p_time_limit_s:t,p_type_counts:mixWerte(),...(filter&&{p_song_levels:filter})});
 if(error){setStatus("Fehler: "+error.message,"error");startErlauben();return}
 lobby=data;
 const{data:r}=await supabase.from("rounds").select("started_at").eq("lobby_id",lobby.id).eq("status","active").maybeSingle();
