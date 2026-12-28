@@ -40,8 +40,11 @@ jobs:
         if: ${{ inputs.probe }}
         run: |
           node tests/generalprobe.mjs zeitleiste > zeitleiste.log 2>&1 & z=$!
+          TV=1920x1080 node tests/generalprobe.mjs quiz > gross.log 2>&1 & g=$!
           q=0; node tests/generalprobe.mjs quiz || q=1
           wait $z || q=1
+          wait $g || q=1
+          echo "=== Quiz in 1920x1080"; cat gross.log
           echo "=== Zeitleiste"; cat zeitleiste.log
           exit $q
 

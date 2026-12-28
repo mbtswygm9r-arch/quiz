@@ -32,7 +32,10 @@ async function seite(label, width, height) {
 const sichtbar = (p, s) => p.locator(s).isVisible();
 async function breite(p) {
   const [w, h] = await p.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight]);
-  if (w > 1 || (p.label === 'TV' && h > 4)) ok(false, `${p.label} läuft über: ${w}px breit, ${h}px hoch`);
+  if (w > 1 || (p.label === 'TV' && h > 4)) {
+    const wo = await p.evaluate(() => ['.topbar', '.q-head', '.q-stage', '#questionText', '#media', '#reveal', '#correctAnswer', '#answers', '#playerStatus', '#leisten', '.controls'].map(q => `${q} ${Math.round(document.querySelector(q)?.getBoundingClientRect().height ?? 0)}`).join(', ') + `, Text ${document.querySelector('#questionText')?.textContent.length} Zeichen`);
+    ok(false, `${p.label} läuft über: ${w}px breit, ${h}px hoch (${wo})`);
+  }
 }
 // Wartet, bis das Handy genau den erwarteten Stand zeigt
 async function stand(p, regex) {
@@ -41,7 +44,7 @@ async function stand(p, regex) {
   if (!gut) ok(false, `${p.label} zeigt „${await t.innerText().catch(() => '?')}“ statt ${regex}`);
 }
 
-const tv = await seite('TV', 1280, 720);
+const tv = await seite('TV', ...(process.env.TV || '1280x720').split('x').map(Number));
 const handys = [];
 for (let i = 0; i < 4; i++) handys.push(await seite(NAMEN[i], ...GROESSEN[i]));
 
@@ -94,9 +97,10 @@ async function quiz() {
     art = '';
     await neueFrage(frage);
     const start = Date.now();
+    await tv.waitForFunction(() => document.querySelector('#countdown').offsetParent);
     await Promise.all(handys.map(p => p.locator('#question').waitFor().catch(() => ok(false, `${p.label} bekommt die Frage nicht`))));
     const da = Date.now() - start;
-    const step = await tv.innerText('#stepInfo').catch(() => '');
+    const step = await sichtbar(tv, '#stepInfo') ? await tv.innerText('#stepInfo') : '';
     art = await sichtbar(tv, '#zitatFrage') ? 'quote' : /Stufe/.test(step) ? 'music_steps'
       : await tv.locator('#media .pixelbild').count() ? 'image' : await tv.locator('#media audio, #media iframe').count() ? 'music'
       : await handys[0].locator('#options.zeitleiste').count() || await tv.locator('#media .zeitleiste').count() ? 'song_facts' : 'text/wissen';
@@ -150,7 +154,10 @@ async function quiz() {
     await Promise.all(handys.map(p => stand(p, new RegExp(`Du hast ${punkte[p.label]} Punkte`))));
     await breite(tv); for (const p of handys) await breite(p);
     log(`  [${frage} ${art}] ${stufe} Stufe(n), ${arten.join(' | ')} -> ${zeilen.map(z => z[1]).join(' ')} (Handys nach ${da} ms)`);
-    if (frage === 6) { log('  warte auf automatisches Weiter'); continue; }
+    if (frage === 6) {
+      await tv.evaluate(() => { window.clips = 0; });
+      log('  warte auf automatisches Weiter'); continue; }
+    await tv.evaluate(() => { window.clips = 0; });
     await tv.click('#nextButton');
   }
   frage = 0;
