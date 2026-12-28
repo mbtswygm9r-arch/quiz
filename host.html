@@ -134,11 +134,12 @@
 import{createClient}from"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import{STEP_S,sek,spieleClip,stoppeClip}from"./assets/clip.js";
 import{fehlertext}from"./assets/netz.js";
+import{PIXEL,pixelbild}from"./assets/pixelbild.js";
 import{LEVEL}from"./assets/schwierigkeit.js";
 import{baueStatistik,baueBestenliste}from"./assets/statistik.js";
 const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT");
 const $=id=>document.getElementById(id);
-let currentQ=null,questionNo=0,snippetTimer=null,stepping=false;
+let pixel=null,currentQ=null,questionNo=0,snippetTimer=null,stepping=false;
 // Songraten: Zeit je Stufe (wie step_time_s in der DB), Ausschnittlängen stehen in assets/clip.js
 const STEP_TIME_S=[20,22,28,35];
 // Zitate: frei tippen, 4 Antworten, 2 Antworten
@@ -162,6 +163,7 @@ function setCountdown(sec){
 $("countdown").textContent=sec;
 const total=round?.step_count>1?(istZitat()?ZITAT_TIME_S:STEP_TIME_S)[(round.step||1)-1]:(lobby?.time_limit_s??40);
 $("timebar").style.setProperty("--p",Math.max(0,Math.min(1,sec/total)));
+if(!round?.revealed_at)pixel?.schaerfer(1-sec/total);
 const urgent=sec<=10&&!round?.revealed_at;
 $("clock").classList.toggle("urgent",urgent);$("timebar").classList.toggle("urgent",urgent);
 }
@@ -178,10 +180,16 @@ function youtubeId(url){
 try{const u=new URL(url);if(u.hostname.includes("youtu.be"))return u.pathname.slice(1);if(u.searchParams.get("v"))return u.searchParams.get("v");if(u.pathname.startsWith("/embed/"))return u.pathname.split("/")[2]}catch(e){}
 return "";
 }
-function stopMedia(){stoppeClip();clearTimeout(snippetTimer);$("media").replaceChildren();show("replayButton",false)}
+function stopMedia(){pixel=null;stoppeClip();clearTimeout(snippetTimer);$("media").replaceChildren();show("replayButton",false)}
 function renderImage(q){
 const url=q.image_url||(q.media_type==="image"?q.media_url:null);
 if(!url)return stopMedia();
+if(url.endsWith(PIXEL)){
+const p=pixel=pixelbild(url);p.el.className="q-image pixelbild";$("media").replaceChildren(p.el);
+if(round.revealed_at)p.aufdecken();else p.schaerfer(1-calcRemaining()/(lobby?.time_limit_s??40));
+return p.geladen.then(()=>{if(pixel===p)fehlerWeg()},e=>{if(pixel===p){setStatus("Fehler: "+e.message,"error");nochmalVersuchen(startMedia)}});
+}
+pixel=null;
 const img=el("img","q-image");img.src=url;img.alt="Bilderrätsel";$("media").replaceChildren(img);
 }
 // Spielt den Song ab media_start_s; mit dur nur einen Ausschnitt von dur Sekunden
@@ -516,6 +524,7 @@ show("korrekturHint",(res?.answers||[]).length>0);
 show("replayButton",false);
 if(currentQ?.quiz_type==="song_facts")zeigeZeitleiste();
 else if(currentQ?.quiz_type!=="image")stopMedia();
+pixel?.aufdecken();
 $("timebar").style.setProperty("--p",0);$("clock").classList.remove("urgent");$("timebar").classList.remove("urgent");show("clock",false);
 show("reveal");
 }
