@@ -172,7 +172,7 @@
 
 <section class="card" id="songwissen">
 <h2>Songwissen</h2>
-<p>Macht aus deinen Songdaten Fragen zu Jahr, Album, ältestem Song und Gästen. Nach Änderungen an den Songdaten hier abgleichen. Von dir gelöschte Fragen kommen nicht wieder.</p>
+<p>Macht aus deinen Songdaten Fragen zu Jahr, Album, Zeitleiste und Gästen. Nach Änderungen an den Songdaten hier abgleichen. Von dir gelöschte Fragen kommen nicht wieder.</p>
 <div class="actions"><button type="button" id="wissenBauen">Fragen erzeugen</button></div>
 <p id="wissenMeldung"></p>
 </section>
@@ -506,7 +506,7 @@ $("zitateSpeichern").disabled=false;ladeFragen();
 };
 
 // --- Songwissen: nur Zahlen anzeigen, damit nichts verraten wird ---
-const WISSEN={year:"Jahr",album:"Album",oldest:"ältester Song",guest:"Gast"};
+const WISSEN={year:"Jahr",album:"Album",timeline:"Zeitleiste",guest:"Gast"};
 $("wissenBauen").onclick=async()=>{
 const b=$("wissenBauen"),m=$("wissenMeldung");
 b.disabled=true;m.className="";m.textContent="Einen Moment …";

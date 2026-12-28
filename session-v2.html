@@ -204,9 +204,11 @@ $("qPill").textContent=steps?`Stufe ${r.step}/${r.step_count} · ${zitat?ZITAT_S
 $("waitingTitle").textContent="Antwort ist drin";$("waitingText").textContent="Warte auf die Auflösung am TV …";
 if(answered){fertigKey=key;hideAll();show("waiting");return}
 const options=tippen?[]:await hol(zitat?supabase.rpc("quote_options",{p_round_id:r.id}):supabase.from("question_options").select("id,option_text,sort_order").eq("question_id",r.question_id).order("sort_order"));
+// Songwissen zum Einsortieren: zwischen den Knöpfen liegen die Songs der Zeitleiste
+const karten=q.quiz_type==="song_facts"?await hol(supabase.rpc("song_timeline",{p_round_id:r.id})):null;
 if(renderedKey!==key||answered)return;
 $("questionText").textContent=q.display_text;$("questionText").classList.toggle("zitat",zitat);show("zitatFrage",zitat);
-$("options").innerHTML="";
+$("options").innerHTML="";$("options").classList.toggle("zeitleiste",Boolean(karten));
 show("options",!tippen);show("textForm",tippen);
 show("stufenKnoepfe",steps);show("nochmalButton",!zitat);
 // wartet nach Tipp/Skip auf die nächste Stufe, falls die nicht schon läuft
@@ -245,7 +247,7 @@ if(!/vorbei|abgelaufen/.test(error.message)){$("textAnswer").disabled=false;$("t
 };
 }
 options.forEach((o,i)=>{
-const b=document.createElement("button");b.textContent=o.option_text;b.dataset.key="ABCDEFGH"[i]??"";
+const b=document.createElement("button");b.textContent=o.option_text;b.dataset.key=karten?"+":"ABCDEFGH"[i]??"";
 b.onclick=async()=>{
 $("options").querySelectorAll("button").forEach(x=>{x.disabled=true;x.classList.toggle("chosen",x===b)});$("answerError").textContent="";
 const{error}=await supabase.rpc("submit_answer",{p_round_id:r.id,p_option_id:o.id});
@@ -255,6 +257,11 @@ $("answerError").textContent=fehlertext(error);
 if(!/vorbei|abgelaufen/.test(error.message))$("options").querySelectorAll("button").forEach(x=>x.disabled=false);
 };
 $("options").appendChild(b);
+if(karten?.[i]){
+const k=document.createElement("div"),jahr=document.createElement("b"),titel=document.createElement("span"),wer=document.createElement("small");
+k.className="karte";jahr.textContent=karten[i].jahr;titel.textContent=karten[i].title;wer.textContent=karten[i].artist;
+titel.append(wer);k.append(jahr,titel);$("options").append(k);
+}
 });
 fertigKey=key;hideAll();show("question");
 // beim Songraten bleibt die Tastatur erst zu, damit „Nochmal“ und „Skip“ sichtbar sind

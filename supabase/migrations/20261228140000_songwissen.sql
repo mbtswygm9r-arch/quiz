@@ -3,10 +3,10 @@
 -- Baut auf 20261228120000_fragen_melden.sql auf (muss vorher laufen).
 --
 -- Vier Arten, immer mit vier Antworten zum Antippen:
---   year    Aus welchem Jahr ist „X“ von Y?
---   album   Auf welchem Album ist „X“ von Y?
---   oldest  Welcher dieser Songs ist der älteste?
---   guest   Wer ist bei „X“ von Y außerdem dabei?
+--   year      Aus welchem Jahr ist „X“ von Y?
+--   album     Auf welchem Album ist „X“ von Y?
+--   timeline  Wo gehört „X“ von Y in die Zeitleiste? (drei Songs mit Jahr liegen schon)
+--   guest     Wer ist bei „X“ von Y außerdem dabei?
 --
 -- Die Fragen entstehen erst, wenn ein Admin admin_build_song_facts() aufruft
 -- (Knopf im Backoffice). Erneutes Aufrufen gleicht sie mit den Metadaten ab.
@@ -22,10 +22,11 @@ alter table public.questions add constraint questions_quiz_type_check
 -- question_id leer: ein Admin hat die Frage gelöscht, sie wird nicht neu angelegt.
 create table public.song_facts (
   id uuid primary key default gen_random_uuid(),
-  kind text not null check (kind in ('year','album','oldest','guest')),
+  kind text not null check (kind in ('year','album','timeline','guest')),
   song_id uuid references public.song_metadata(id) on delete set null,
   question_id uuid unique references public.questions(id) on delete set null,
-  -- zuletzt erzeugter Stand: {text, options (die richtige zuerst), info}
+  -- zuletzt erzeugter Stand: {text, options (die richtige zuerst), info,
+  -- karten: die drei Songs der Zeitleiste}
   content jsonb not null,
   unique (kind, song_id)
 );
@@ -124,7 +125,7 @@ as $function$
            'Aus welchem Jahr ist ' || s.name || '?' as text,
            array[s.jahr::text] || array(
              select (s.jahr + 3 * (i - k.stelle))::text from generate_series(0, 3) i where i <> k.stelle) as options,
-           null::text as info
+           null::text as info, null::jsonb as karten
     from datiert s
     cross join lateral (
       select i as stelle from generate_series(0, 3) i
@@ -132,34 +133,49 @@ as $function$
       order by md5(s.id::text || 'year' || i) limit 1) k
 
     union all
-    -- Ältester Song: die drei anderen sind 2 bis 8 Jahre jünger, von verschiedenen Künstlern
-    select 'oldest', s.id, s.artist, s.jahr, s.rang,
-           'Welcher dieser Songs ist der älteste?',
-           array[s.title || ' – ' || s.artist] || a.andere,
-           s.title || ' (' || s.jahr || ') · ' || a.jahre
+    -- Einsortieren: drei Songs liegen nach Jahr geordnet, wohin gehört der vierte?
+    -- Mindestens 2 Jahre Abstand zum gesuchten Song, die richtige Stelle ist zufällig.
+    select 'timeline', s.id, s.artist, s.jahr, s.rang,
+           'Wo gehört ' || s.name || ' in die Zeitleiste?',
+           array[l.plaetze[k.stelle + 1]] || array(
+             select l.plaetze[i + 1] from generate_series(0, 3) i where i <> k.stelle),
+           z.vor || s.title || ' (' || s.jahr || ')' || z.nach,
+           z.karten
     from datiert s
+    cross join (select array['Ganz vorn', 'Nach dem 1. Song', 'Nach dem 2. Song', 'Ganz hinten'] as plaetze) l
     cross join lateral (
-      select array_agg(x.title || ' – ' || x.artist order by x.jahr, x.title) as andere,
-             string_agg(x.title || ' (' || x.jahr || ')', ' · ' order by x.jahr, x.title) as jahre
+      -- je Künstler und je Jahr höchstens ein Song, damit die Plätze eindeutig sind
+      select array_agg(to_jsonb(y) order by y.wurf) filter (where y.jahr < s.jahr) as aelter,
+             array_agg(to_jsonb(y) order by y.wurf) filter (where y.jahr > s.jahr) as juenger
       from (
-        select e.title, e.artist, e.jahr
+        select distinct on (e.jahr) e.title, e.artist, e.jahr, md5(s.id::text || e.id::text) as wurf
         from (
-          select distinct on (d.n_artist) d.title, d.artist, d.jahr, d.n_artist, d.id
+          select distinct on (d.n_artist) d.id, d.title, d.artist, d.jahr
           from datiert d
-          where d.jahr between s.jahr + 2 and s.jahr + 8 and d.n_artist <> s.n_artist and d.n_title <> s.n_title
-          order by d.n_artist, md5(s.id::text || d.id::text)
+          where abs(d.jahr - s.jahr) between 2 and 10 and d.n_artist <> s.n_artist and d.n_title <> s.n_title
+          order by d.n_artist, md5(d.id::text || s.id::text)
         ) e
-        order by md5(s.id::text || e.n_artist) limit 3
-      ) x
+        order by e.jahr, md5(s.id::text || e.id::text)
+      ) y
     ) a
-    where cardinality(a.andere) = 3
+    cross join lateral (
+      select i as stelle from generate_series(0, 3) i
+      where coalesce(cardinality(a.aelter), 0) >= i and coalesce(cardinality(a.juenger), 0) >= 3 - i
+      order by md5(s.id::text || 'timeline' || i) limit 1) k
+    cross join lateral (
+      select jsonb_agg(x - 'wurf' order by x ->> 'jahr') as karten,
+             coalesce(string_agg((x ->> 'title') || ' (' || (x ->> 'jahr') || ') · ', '' order by x ->> 'jahr')
+               filter (where (x ->> 'jahr')::int < s.jahr), '') as vor,
+             coalesce(string_agg(' · ' || (x ->> 'title') || ' (' || (x ->> 'jahr') || ')', '' order by x ->> 'jahr')
+               filter (where (x ->> 'jahr')::int > s.jahr), '') as nach
+      from unnest(a.aelter[1:k.stelle] || a.juenger[1:3 - k.stelle]) x) z
 
     union all
     -- Album: drei andere Alben desselben Künstlers; der Albumname darf den Titel nicht verraten
     select 'album', s.id, s.artist, s.jahr, s.rang,
            'Auf welchem Album ist ' || s.name || '?',
            array[b.album] || a.andere,
-           null
+           null, null
     from songs s
     join alben b on b.n_album = s.n_album and b.n_artist = s.n_artist
     cross join lateral (
@@ -175,7 +191,7 @@ as $function$
     select 'guest', s.id, s.artist, s.jahr, s.rang,
            'Wer ist bei ' || s.name || ' außerdem dabei?',
            array[g.gast] || a.andere,
-           null
+           null, null
     from songs s
     cross join lateral (select s.featured[1] as gast, public.normalize_answer(s.featured[1]) as n_gast) g
     cross join lateral (
@@ -195,7 +211,7 @@ as $function$
     from je_kuenstler k
     where k.nr <= 5
   )
-  select w.kind, w.id, jsonb_build_object('text', w.text, 'options', to_jsonb(w.options), 'info', w.info)
+  select w.kind, w.id, jsonb_build_object('text', w.text, 'options', to_jsonb(w.options), 'info', w.info, 'karten', w.karten)
   from auswahl w
   where w.platz <= case when w.jahr <= 2009 then 150 else 50 end;
 $function$;
@@ -252,12 +268,13 @@ begin
     end if;
 
     -- Optionen an Ort und Stelle ändern: gespielte hängen an Spielerantworten.
-    -- Jahre stehen der Reihe nach, alles andere zufällig, aber bei jedem Lauf gleich.
+    -- Jahre und Plätze stehen der Reihe nach, alles andere zufällig, aber bei jedem Lauf gleich.
     update public.question_options o
     set option_text = s.option_text, is_correct = s.is_correct
     from (
       select x.option_text, x.n = 1 as is_correct,
              row_number() over (order by case when r.kind = 'year' then x.option_text end,
+                                         array_position(array['Ganz vorn', 'Nach dem 1. Song', 'Nach dem 2. Song', 'Ganz hinten'], x.option_text),
                                          md5(r.song_id::text || x.option_text)) as platz
       from jsonb_array_elements_text(r.content -> 'options') with ordinality x(option_text, n)
     ) s
@@ -283,7 +300,40 @@ end;
 $function$;
 
 -- -------------------------------------------------------------------------
--- Auflösung: wie in zitate, zusätzlich "info" (Jahre aller vier Songs)
+-- Zeitleiste im Spiel
+-- -------------------------------------------------------------------------
+
+-- Die drei Songs mit Jahr, für Host und Mitspieler der Runde. Sie stehen nicht in
+-- questions, weil sie dort Lösungen anderer Fragen verraten würden. Der gesuchte
+-- Song kommt erst nach der Auflösung dazu. null = Frage ohne Zeitleiste.
+create or replace function public.song_timeline(p_round_id uuid)
+ returns jsonb
+ language plpgsql
+ stable
+ security definer
+ set search_path to 'public'
+as $function$
+declare
+  v_round public.rounds;
+begin
+  select * into v_round from public.rounds where id = p_round_id;
+  if not exists (select 1 from public.lobbies where id = v_round.lobby_id and host_user_id = auth.uid())
+     and not exists (select 1 from public.players where lobby_id = v_round.lobby_id and user_id = auth.uid()) then
+    raise exception 'Du bist nicht in dieser Lobby';
+  end if;
+  return (
+    select case when v_round.revealed_at is null or m.id is null then f.content -> 'karten'
+      else (select jsonb_agg(k order by (k ->> 'jahr')::int)
+            from jsonb_array_elements(f.content -> 'karten' || jsonb_build_object(
+              'title', m.title, 'artist', m.artist, 'jahr', m.release_year, 'neu', true)) k) end
+    from public.song_facts f
+    left join public.song_metadata m on m.id = f.song_id
+    where f.question_id = v_round.question_id and f.kind = 'timeline');
+end;
+$function$;
+
+-- -------------------------------------------------------------------------
+-- Auflösung: wie in zitate, zusätzlich "info" (die ganze Zeitleiste)
 -- -------------------------------------------------------------------------
 
 create or replace function public.round_results(p_round_id uuid)
@@ -345,7 +395,7 @@ end;
 $function$;
 
 revoke execute on function public._song_facts_soll() from public, anon, authenticated;
-revoke execute on function public.admin_build_song_facts() from public, anon;
-grant execute on function public.admin_build_song_facts() to authenticated;
+revoke execute on function public.admin_build_song_facts(), public.song_timeline(uuid) from public, anon;
+grant execute on function public.admin_build_song_facts(), public.song_timeline(uuid) to authenticated;
 
 commit;

@@ -197,6 +197,19 @@ m.appendChild(f);
 }
 if(hideControls){const eq=el("div","eq");eq.setAttribute("aria-hidden","true");for(let i=0;i<5;i++)eq.appendChild(el("i"));m.appendChild(eq)}
 }
+// Songwissen zum Einsortieren: drei Songs mit Jahr, nach der Auflösung liegt der gesuchte dazwischen
+async function zeigeZeitleiste(){
+const id=round.id,offen=!round.revealed_at;
+if(offen)stopMedia();
+const{data,error}=await supabase.rpc("song_timeline",{p_round_id:id});
+if(round?.id!==id||offen!==!round.revealed_at)return;
+if(error){setStatus("Fehler: "+fehlertext(error),"error");return nochmalVersuchen(zeigeZeitleiste)}
+if(!data)return stopMedia();
+fehlerWeg();
+const box=el("div","zeitleiste");
+for(const k of data){const karte=el("div","karte"+(k.neu?" neu":""));karte.append(el("b",null,k.jahr),el("span",null,k.title),el("small",null,k.artist));box.append(karte)}
+$("media").replaceChildren(box);
+}
 // Songraten: Balken mit allen Stufen, die aktuelle füllt sich beim Abspielen
 async function playStep(q,vorlauf){
 const stufe=(round.step||1)-1,dur=STEP_S[stufe];
@@ -225,6 +238,7 @@ function startMedia(vorlauf=1500){
 const q=currentQ;if(!q)return;
 stoppeClip();clearTimeout(snippetTimer);
 if(q.quiz_type==="image")return renderImage(q);
+if(q.quiz_type==="song_facts")return zeigeZeitleiste();
 if(round?.revealed_at)return stopMedia();
 if(q.quiz_type==="music")return playSnippet(q,q.media_duration_s?Number(q.media_duration_s):null,false);
 if(q.quiz_type==="music_steps")return playStep(q,vorlauf);
@@ -476,7 +490,7 @@ if(t<=0){clearInterval(nextTimer);nextQuestion()}
 async function renderReveal(){
 const{data:res,error}=await supabase.rpc("round_results",{p_round_id:round.id});
 if(error){setStatus("Fehler: "+fehlertext(error),"error");nochmalVersuchen(()=>{if(round.revealed_at)renderReveal()})}else fehlerWeg();
-$("correctAnswer").replaceChildren(el("small",null,"Richtige Antwort"),document.createTextNode(res?.solution??"–"),...(res?.info?[el("p","info",res.info)]:[]));
+$("correctAnswer").replaceChildren(el("small",null,"Richtige Antwort"),document.createTextNode(res?.solution??"–"));
 const{data:players}=await supabase.from("players").select("id,display_name").eq("lobby_id",lobby.id).order("joined_at");
 const steps=round.step_count>1;
 $("answers").replaceChildren(...(players||[]).map(p=>{
@@ -485,15 +499,15 @@ const mine=(res?.answers||[]).filter(a=>a.player_id===p.id);
 const a=mine.find(x=>x.points>0)||mine.find(x=>x.is_correct)||mine[mine.length-1];
 const ok=a?.is_correct;
 const row=el(a?"button":"div","antwort "+(!a?"offen":ok?"richtig":"falsch")+(a?.overridden?" korrigiert":""));
-// beim ältesten Song reicht der Titel, der Künstler steht oben in der Lösung
-const was=!a?"keine Antwort":(res.info?a.text.split(" – ")[0]:a.text)+(steps?` · Stufe ${a.step}`:"");
+const was=!a?"keine Antwort":a.text+(steps?` · Stufe ${a.step}`:"");
 row.append(avatar(p.display_name),el("b",null,p.display_name),el("span","was",was),el("span","icon",!a?"–":ok?`+${a.points||0}`:"✗"));
 if(a){row.type="button";row.title=ok?"Als falsch werten":"Als richtig werten";row.onclick=()=>korrigiere(a.answer_id,!ok)}
 return row;
 }));
 show("korrekturHint",(res?.answers||[]).length>0);
 show("replayButton",false);
-if(currentQ?.quiz_type!=="image")stopMedia();
+if(currentQ?.quiz_type==="song_facts")zeigeZeitleiste();
+else if(currentQ?.quiz_type!=="image")stopMedia();
 $("timebar").style.setProperty("--p",0);$("clock").classList.remove("urgent");$("timebar").classList.remove("urgent");show("clock",false);
 show("reveal");
 }
