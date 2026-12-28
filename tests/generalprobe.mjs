@@ -33,6 +33,8 @@ async function seite(label, width, height) {
 }
 const sichtbar = (p, s) => p.locator(s).isVisible();
 async function breite(p) {
+  // Einblendungen starten vergrößert, gemessen wird erst danach
+  await p.evaluate(() => Promise.race([Promise.all(document.getAnimations().filter(a => a.effect.getComputedTiming().endTime < 3000).map(a => a.finished.catch(() => {}))), new Promise(r => setTimeout(r, 3000))]).then(() => 0));
   const [w, h] = await p.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight]);
   if (w > 1 || (p.label === 'TV' && h > 4)) {
     const wo = await p.evaluate(() => ['.topbar', '.q-head', '.q-stage', '#questionText', '#media', '#reveal', '#correctAnswer', '#answers', '#playerStatus', '#leisten', '.controls'].map(q => `${q} ${Math.round(document.querySelector(q)?.getBoundingClientRect().height ?? 0)}`).join(', ') + `, Text ${document.querySelector('#questionText')?.textContent.length} Zeichen`);
