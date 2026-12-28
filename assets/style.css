@@ -376,7 +376,8 @@ body.phone{font-size:17px}
 .tv .leisten:has(li:nth-child(5)) li{font-size:.92em;padding:.2em .8em}
 .tv .zeit .eq{justify-content:flex-start;margin-bottom:0}
 .tv .zeit #replayButton{align-self:flex-start}
-.tv .zeit:has(.leisten li:nth-child(5)) .eq{display:none}
+/* ab fünf Leuten Platz sparen, damit alle Reihen auf den Fernseher passen */
+.tv .zeit:has(.leisten li:nth-child(5)) .eq,.tv .zeit:has(.leisten li:nth-child(5)):has(#reveal:not(.hidden)) #questionText{display:none}
 .tv .song-karte{display:flex;align-items:center;gap:.7em}
 .tv .song-karte b{font-weight:400;font-size:1.9em;line-height:1}
 .tv #correctAnswer .song-karte small{font-size:.6em;letter-spacing:0}

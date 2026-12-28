@@ -57,7 +57,7 @@
 <label><input type="radio" name="timeLimit" value="60"><span>60 s</span></label>
 <label><input type="radio" name="timeLimit" value="90"><span>90 s</span></label>
 </div>
-<div id="levelWahl" class="hidden"><label id="levelLabel">Wie bekannt sind die Songs beim Songraten?</label><div id="levels" class="choices levels"></div></div>
+<div id="levelWahl" class="hidden"><label>Wie bekannt sind die Songs?</label><div id="levels" class="choices levels"></div></div>
 </div>
 <div class="spalte">
 <div id="mixWahl"><label>Fragen je Art</label><div id="mix"></div></div>
@@ -748,7 +748,6 @@ function zeigeModus(){
 const z=modus()==="zeitleiste";
 show("mixWahl",!z);show("questionPool",!z);show("zeitWahl",z);
 $("zeitLabel").textContent=z?"Zeit pro Song":"Zeit pro Frage";
-$("levelLabel").textContent=z?"Wie bekannt sind die Songs?":"Wie bekannt sind die Songs beim Songraten?";
 startErlauben();
 }
 $("modus").addEventListener("change",zeigeModus);
