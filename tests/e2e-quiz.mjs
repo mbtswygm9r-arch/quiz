@@ -22,7 +22,9 @@ async function newPage(label) {
   const page = await context.newPage();
   // Meldungen aus eingebetteten Fremd-Playern (z. B. YouTube) sind keine Fehler der App
   const fremd = /Permissions policy violation/;
-  page.on('console', m => { if (m.type() === 'error' && !fremd.test(m.text())) errors.push(`${label}: ${m.text()}`); });
+  // Wer knapp nach der ersten richtigen Antwort tippt, bekommt zu Recht eine Absage (Status 400)
+  const zuSpaet = m => /status of 400/.test(m.text()) && /\/rpc\/submit_\w+$/.test(m.location().url);
+  page.on('console', m => { if (m.type() === 'error' && !fremd.test(m.text()) && !zuSpaet(m)) errors.push(`${label}: ${m.text()}`); });
   page.on('pageerror', e => errors.push(`${label}: ${e.message}`));
   pages.push([label, page]);
   return page;
