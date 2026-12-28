@@ -54,7 +54,6 @@ Dardan
 Deichkind
 Dendemann
 Dexter
-Die Fantastischen Vier
 Die Firma
 Die Orsons
 Dynamite Deluxe
@@ -375,7 +374,7 @@ function alsSong(t, id) {
   };
 }
 // Künstler, die im Quiz nicht vorkommen sollen, auch nicht als Gast
-const UNERWUENSCHT = /\bfettes brot\b/;
+const UNERWUENSCHT = /\b(fettes brot|(die )?fantastischen? (vier|4)|fanta (vier|4))\b/;
 const erwuenscht = t => !UNERWUENSCHT.test(norm(`${t.artistName} ${t.trackName}`));
 
 const brauchbar = t => t.previewUrl && t.trackName && /^https:\/\/[^/]+\.apple\.com\//.test(t.previewUrl) && norm(titelKurz(t.trackName)) && erwuenscht(t);
