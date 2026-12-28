@@ -72,6 +72,7 @@
 <input id="bildDatei" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
 <label for="imageUrl">oder Bild-URL</label>
 <input id="imageUrl" placeholder="https://…">
+<label class="haken"><input id="bildPixel" type="checkbox"> Erst verpixelt, wird nach und nach schärfer</label>
 <img id="bildVorschau" class="vorschau hidden" alt="Vorschau">
 </div>
 
@@ -190,6 +191,7 @@
 import{createClient}from"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 import{STEP_S,sek,spieleClip}from"./assets/clip.js";
 import{LEVEL}from"./assets/schwierigkeit.js";
+import{PIXEL}from"./assets/pixelbild.js";
 import{songname}from"./assets/songsuche.js";
 // eigener Speicher-Schlüssel, damit der Admin-Login nicht die anonyme Host-/Spieler-Sitzung im selben Browser ersetzt
 const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT",{auth:{storageKey:"quiz-admin-auth"}});
@@ -328,7 +330,7 @@ $("listeSuche").oninput=()=>{sichtbar=SCHRITT;zeigeListe()};
 function formularLeeren(){
 bearbeiteId=null;$("formTitle").textContent="Neue Frage";
 for(const id of["zitatSong","artist","difficulty","frageText","mediaUrl","imageUrl","mediaDuration","richtigeAntworten","testAntwort","itunesSuche"])$(id).value="";
-$("mediaStart").value="0";$("toleranz").value="";$("bildDatei").value="";$("testErgebnis").textContent="";
+$("mediaStart").value="0";$("toleranz").value="";$("bildPixel").checked=false;$("bildDatei").value="";$("testErgebnis").textContent="";
 [...document.querySelectorAll(".option,.falsch-rapper")].forEach(i=>i.value="");
 document.querySelector('input[name=richtig][value="0"]').checked=true;
 $("itunesTreffer").replaceChildren();$("probePlayer").replaceChildren();bildVorschau();
@@ -344,7 +346,7 @@ $("quizType").value=f.quiz_type||"multiple_choice";
 $("answerMode").value=f.answer_mode||"choice";
 $("mediaType").value=f.media_type&&f.media_type!=="image"?f.media_type:"apple";
 $("mediaUrl").value=f.media_type!=="image"?(f.media_url||""):"";
-$("imageUrl").value=f.image_url||(f.media_type==="image"?f.media_url||"":"");
+{const bild=f.image_url||(f.media_type==="image"?f.media_url||"":"");$("bildPixel").checked=bild.endsWith(PIXEL);$("imageUrl").value=bild.replace(PIXEL,"")}
 $("mediaStart").value=f.media_start_s??0;
 $("mediaDuration").value=f.media_duration_s??"";
 $("toleranz").value=f.typo_tolerance??"";
@@ -547,7 +549,7 @@ media_type:musik?$("mediaType").value:null,
 media_url:musik?$("mediaUrl").value.trim():null,
 media_start_s:musik?Math.max(0,Number($("mediaStart").value)||0):0,
 media_duration_s:typ==="music"&&dauer?Math.max(1,Number(dauer)):null,
-image_url:typ==="image"?$("imageUrl").value.trim():null,
+image_url:typ==="image"?$("imageUrl").value.trim()+($("bildPixel").checked?PIXEL:""):null,
 difficulty:typ==="music_steps"?Number($("difficulty").value)||null:null,
 typo_tolerance:$("toleranz").value===""?null:Number($("toleranz").value)
 };
