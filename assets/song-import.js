@@ -218,7 +218,6 @@ Absztrakkt
 Tic Tac Toe
 Thomas D
 Fischmob
-Seeed
 Skero
 A.I.D.S.
 Sonny Black
@@ -374,7 +373,7 @@ function alsSong(t, id) {
   };
 }
 // Künstler, die im Quiz nicht vorkommen sollen, auch nicht als Gast
-const UNERWUENSCHT = /\b(fettes brot|(die )?fantastischen? (vier|4)|fanta (vier|4))\b/;
+const UNERWUENSCHT = /\b(fettes brot|(die )?fantastischen? (vier|4)|fanta (vier|4)|seeed)\b/;
 const erwuenscht = t => !UNERWUENSCHT.test(norm(`${t.artistName} ${t.trackName}`));
 
 const brauchbar = t => t.previewUrl && t.trackName && /^https:\/\/[^/]+\.apple\.com\//.test(t.previewUrl) && norm(titelKurz(t.trackName)) && erwuenscht(t);
