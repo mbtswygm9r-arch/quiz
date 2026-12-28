@@ -190,14 +190,46 @@ body.tv::before{display:none}
 .tv [data-figur=h]{--w:300;--y:553}
 .tv [data-figur=i]{--w:280;--y:534}
 .tv [data-figur=j]{--w:300;--y:540}
-.tv .figur img{position:absolute;inset:0;width:100%;height:100%;transform-origin:50% 100%}
+.tv .figur :is(.wippe,.seite,img){position:absolute;inset:0;width:100%;height:100%;transform-origin:50% 100%}
 /* Umdrehen: Rücken wird schmal, dann kommt das Gesicht mit Schwung hervor */
 .tv .figur .hinten{transition:transform .2s .28s ease-out}
 .tv .figur .vorn{transform:scaleX(0);transition:transform .2s ease-in}
 .tv .figur.da .hinten{transform:scaleX(0);transition:transform .2s ease-in}
 .tv .figur.da .vorn{transform:none;transition:transform .5s .2s cubic-bezier(.3,1.9,.5,1)}
 .tv .figur.da{animation:hopser .7s ease-out}
-.tv .figur.sieger{animation:hopser 1.8s ease-out infinite}
+/* Bewegung im Takt (zwei Schläge = 1,3 s), jede Figur auf ihre Art. Nur zur Seite und nach unten,
+   damit nichts in den Fernseher ragt; die Couch verdeckt alles unterhalb der Bildmitte. */
+.tv .figur{--art:wippen}
+.tv .figur .wippe{animation:var(--art) 1.3s var(--versatz,0s) ease-in-out infinite}
+.tv .figur:nth-child(even) .wippe{animation-direction:reverse}
+.tv .figur[data-figur=b]{--art:schwingen}
+.tv .figur[data-figur=c]{--art:pendeln}
+.tv .figur[data-figur=d]{--art:nicken}
+.tv .figur[data-figur=e]{--art:shaken}
+.tv .figur[data-figur=f]{--art:scratchen}
+.tv .figur[data-figur=f] .wippe{transform-origin:50% 35%}
+.tv .figur[data-figur=g]{--art:schlabbern}
+.tv .figur[data-figur=h]{--art:nicken}
+.tv .figur[data-figur=i]{--art:zucken}
+.tv .figur[data-figur=j]{--art:nicken}
+/* Mic: Kopf und Rumpf sind dasselbe Bild, am Hals geteilt */
+.tv .figur .kopf{clip-path:inset(0 0 57.6% 0);transform-origin:49.5% 42%;animation:kopfnicken .65s var(--versatz,0s) ease-in-out infinite}
+.tv .figur .rumpf{clip-path:inset(42% 0 0 0)}
+.tv .figur.posenbild .vorn .kopf{clip-path:none;animation:none}
+.tv .figur.posenbild .vorn .rumpf{display:none}
+.tv .figur.da[data-pose=sieg] .wippe{animation:feiern .65s var(--versatz,0s) ease-in-out infinite}
+.tv .figur.da[data-pose=daneben] .wippe{animation:abwinken 1.95s ease-in-out infinite}
+@keyframes wippen{0%,100%{transform:rotate(-1.3deg)}25%,75%{transform:translateY(1.6%)}50%{transform:rotate(1.3deg)}}
+@keyframes nicken{0%,50%,100%{transform:none}25%{transform:translateY(2.2%) rotate(1.6deg)}75%{transform:translateY(2.2%) rotate(-1deg)}}
+@keyframes schwingen{0%,100%{transform:translateY(.6%) rotate(-2.4deg)}50%{transform:translateY(.6%) rotate(2.4deg)}}
+@keyframes pendeln{0%,100%{transform:translate(-2%,.8%) rotate(-2.6deg)}50%{transform:translate(2%,.8%) rotate(2.6deg)}}
+@keyframes shaken{0%,50%,100%{transform:none}12%,62%{transform:translate(-1.8%,1.4%)}37%,87%{transform:translate(1.8%,1.4%)}}
+@keyframes scratchen{0%,100%{transform:rotate(-7deg)}20%{transform:rotate(6deg)}35%{transform:rotate(-3deg)}50%{transform:rotate(7deg)}75%{transform:rotate(0)}}
+@keyframes schlabbern{0%,100%{transform:skewX(-1.8deg)}25%,75%{transform:scaleY(.982)}50%{transform:skewX(1.8deg)}}
+@keyframes zucken{0%,100%{transform:rotate(-1.5deg)}25%{transform:scale(1.03,.97)}50%{transform:rotate(1.5deg)}75%{transform:scale(.98,.985)}}
+@keyframes kopfnicken{0%,100%{transform:rotate(-2deg)}45%{transform:rotate(3.5deg) translateY(.5%)}}
+@keyframes feiern{0%,100%{transform:translateY(3%) rotate(-1.5deg)}50%{transform:rotate(1.5deg)}}
+@keyframes abwinken{0%,100%{transform:translateY(1%) rotate(-1.5deg)}30%{transform:translateY(2.5%) rotate(1deg)}60%{transform:translateY(2%) rotate(-2.5deg)}}
 .tv .sofa{position:absolute;left:6.055%;top:47.8%;width:87.89%;aspect-ratio:3/2;background:url("bilder/sofa.webp") center/100% 100%;pointer-events:none}
 .tv .namen{list-style:none;margin:0;padding:0}
 .tv .namen li{position:absolute;left:calc(var(--x)/1536*100% - 9.2%);top:85.8%;width:18.4%;text-align:center;transition:left .5s cubic-bezier(.3,1.3,.5,1)}
@@ -286,6 +318,14 @@ body.tv{display:flow-root}
 .tv .antwort.falsch .icon{color:var(--bad)}
 .tv .antwort.offen{opacity:.6}
 .tv #nextIn{grid-column:2;text-align:right;margin:0;color:var(--muted);font-weight:700}
+
+/* Auflösung: Die Antwortkarte ist die Couch. 310 px der Bühne (Kopf bis Couchkante) sind hier 7.4em hoch. */
+.tv .antwort{position:relative;margin-top:7.4em}
+.tv [data-figuren=an] .antwort:has(.figur){border-top-left-radius:0;border-top-right-radius:0}
+.tv .antwort:not(:has(.figur)),.tv [data-figuren=aus] .antwort{margin-top:0}
+.tv .ausguck{position:absolute;left:0;right:0;bottom:100%;height:7.4em;overflow:hidden;pointer-events:none;background:var(--creme);border-radius:14px 14px 0 0}
+.tv [data-figuren=aus] .ausguck{display:none}
+.tv .ausguck .figur{--px:.0239em;left:calc(50% - var(--w)*var(--px)/2);top:calc((var(--y) - 528)*var(--px));width:calc(var(--w)*var(--px))}
 
 /* Steuerung: dezent am unteren Rand, damit der TV-Fokus auf der Frage bleibt */
 .tv .controls{display:flex;gap:.8em;justify-content:flex-end;padding-top:1vh}
