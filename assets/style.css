@@ -113,7 +113,7 @@ body.tv{font-size:clamp(16px,1.25vw,28px);overflow-x:hidden}
 body.tv{background:linear-gradient(var(--creme) 92%,var(--petrol) 0 96%,#ea491c 0) fixed}
 body.tv::before{display:none}
 .tv .hero{--h:min(100vh,56.25vw);position:fixed;inset:0;overflow:hidden;background:linear-gradient(var(--creme) calc(50% + var(--h)*.1597),var(--petrol) 0 calc(50% + var(--h)*.2535),#ea491c 0)}
-.tv .szene{position:absolute;left:50%;top:50%;width:min(177.78vh,100vw);aspect-ratio:16/9;transform:translate(-50%,-50%);transform-origin:50% 0;transition:transform .8s cubic-bezier(.5,0,.2,1);container-type:inline-size}
+.tv .szene{position:absolute;left:50%;top:50%;width:min(177.78vh,100vw);aspect-ratio:16/9;transform:translate(-50%,-50%);container-type:inline-size}
 .tv .szene::before{content:"";position:absolute;inset:-9.26% 0;background:url("bilder/raum.webp") center/100% 100%}
 .tv .hero h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .tv .szene .aktion{position:absolute;z-index:4;left:50%;top:92.6%;transform:translateX(-50%);display:flex;align-items:center;gap:1.6cqw;white-space:nowrap}
@@ -132,8 +132,6 @@ body.tv::before{display:none}
 
 /* Fernsehinhalt: Bildfläche 946 x 438 bei 294/124 im Zimmerbild */
 .tv .schirm{position:absolute;left:19.14%;top:5.09%;width:61.59%;height:50.69%;font-size:1.19cqw}
-/* Beim Einstellen fährt die Kamera an den Fernseher heran */
-.tv [data-schritt=einstellungen] .raum{transform:translate(-50%,-48.7%) scale(1.6)}
 .tv .schirm .titel{position:absolute;inset:0;margin:auto;height:88%;width:auto}
 .tv .schirm>div{position:absolute;inset:0;padding:.9em 1.3em;transition:opacity .4s}
 .tv [data-schritt=einstellungen] .beitritt,.tv [data-schritt=code] .einstellungen{opacity:0;pointer-events:none}
@@ -142,15 +140,27 @@ body.tv::before{display:none}
 .tv .schirm .choices label{font-size:1em}
 .tv .schirm .choices span{min-width:0;padding:.35em .65em;border-width:.13em;border-radius:.5em}
 .tv .schirm button{font-size:1em;border-width:.14em;border-radius:.5em}
-.tv .einstellungen{display:grid;grid-template-columns:1.12fr 1fr;gap:1.8em}
-.tv #spielerzahl span{font-family:var(--display);font-weight:400;font-size:1.7em;line-height:1;padding:.32em .8em}
+/* Einstellungen: vorne nur Spiel, Spielerzahl und Zeit, der Rest liegt hinter „Weitere Einstellungen“ */
+.tv .einstellungen{display:flex;flex-direction:column;justify-content:space-between}
+.tv #einfach{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:1em 2em;margin:auto 0}
+.tv #einfach>label{font-family:var(--display);font-weight:400;font-size:1.5em;line-height:1.1;letter-spacing:.01em;text-transform:none;color:var(--text)}
+.tv #einfach .choices{flex-wrap:nowrap;gap:.35em;margin:0;font-size:1.5em}
+.tv #einfach .choices span{font-family:var(--display);font-weight:400;line-height:1.15;padding:.42em .72em;white-space:nowrap}
+.tv #weitere{display:grid;gap:.9em;margin:auto 0}
+.tv #weitere .choices{margin:.3em 0 0;font-size:1.2em}
+.tv #zeitWahl{display:grid;grid-template-columns:auto 1fr;gap:0 3em}
+.tv #zeitWahl .regeln{grid-area:1/2/3/3;margin:0;font-size:1.1em}
+.tv #mix{display:grid;grid-template-columns:1fr 1fr;gap:.35em 2.4em;font-size:1.2em;margin:.3em 0 0}
 .tv .levels small{margin-left:.35em}
-.tv .spalte{display:flex;flex-direction:column}
-.tv .schirm .mix-zeile{margin:.24em 0}
+.tv .schirm .mix-zeile{margin:0}
 .tv .schirm .mix-zeile button{padding:.2em .7em;border-width:.1em}
 .tv .schirm .mix-zeile input{padding:.2em;border-width:.1em;border-radius:.4em}
-.tv #questionPool{font-size:.85em;margin:.4em 0}
-.tv #weiterZumCode{margin-top:auto;font-size:1.3em;padding:.5em 1em}
+.tv .leiste{display:flex;align-items:center;gap:1em}
+.tv .schirm .leiste button{flex:none;font-size:1.3em;padding:.45em 1em}
+.tv #weiterZumCode{margin-left:auto}
+.tv #questionPool{flex:1;font-size:.9em;line-height:1.2;text-align:center;margin:0}
+/* vorne steht der Hinweis nur, wenn es wegen der Fragenzahl nicht weitergeht */
+.tv .einstellungen:has(#weitere.hidden):has(#weiterZumCode:enabled) #questionPool{visibility:hidden}
 .tv .schirm .beitritt{font-size:1.15em}
 .tv .beitritt{display:flex;align-items:center;justify-content:center;gap:2.2em}
 .tv #qr{flex:none;background:#fff;border-radius:.7em;padding:.8em;height:95%;aspect-ratio:1;border:.25em solid var(--ink);box-shadow:0 0 0 .25em var(--creme)}
@@ -193,7 +203,7 @@ body.tv::before{display:none}
 .tv .namen li{position:absolute;left:calc(var(--x)/1536*100% - 9.2%);top:85.8%;width:18.4%;text-align:center;transition:left .5s cubic-bezier(.3,1.3,.5,1)}
 .tv .namen .name{display:inline-block;max-width:92%;padding:.16em .7em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:.12em solid var(--ink);border-radius:.4em;box-shadow:0 .13em 0 var(--ink);background:var(--creme);color:var(--ink);font-family:var(--display);font-size:2.1cqw;line-height:1.15}
 .tv .namen .neu{animation:pop .4s .45s cubic-bezier(.2,1.4,.4,1) backwards}
-.tv [data-schritt=einstellungen] .namen,.tv [data-schritt=einstellungen] .aktion{visibility:hidden}
+.tv [data-schritt=einstellungen] .aktion{visibility:hidden}
 @keyframes hinsetzen{from{transform:translateY(30%);opacity:0}}
 @keyframes hopser{30%{transform:translateY(-2.2%)}60%{transform:none}78%{transform:translateY(-.7%)}}
 /* Kleine Bildschirme (Handy, geteilte Ansicht): Einstellungen als normale Liste */
@@ -201,8 +211,13 @@ body.tv::before{display:none}
   .tv [data-schritt=einstellungen] .raum{position:static;width:auto;height:100%;aspect-ratio:auto;transform:none}
   .tv [data-schritt=einstellungen] .raum::before{display:none}
   .tv [data-schritt=einstellungen] :is(.beitritt,.figuren,.sofa,.namen,.aktion){display:none}
-  .tv [data-schritt=einstellungen] .schirm{position:static;width:auto;height:100%;font-size:15px;border-radius:0;overflow:auto}
-  .tv [data-schritt=einstellungen] .einstellungen{position:static;grid-template-columns:1fr;gap:0;padding:14px}
+  .tv [data-schritt=einstellungen] .schirm{position:static;width:auto;height:100%;font-size:15px;border-radius:0;overflow:auto;background:#000}
+  .tv [data-schritt=einstellungen] .einstellungen{position:static;min-height:100%;gap:18px;padding:14px}
+  .tv #einfach,.tv #mix,.tv #zeitWahl{grid-template-columns:1fr;gap:10px}
+  .tv #einfach .choices{flex-wrap:wrap}
+  .tv #zeitWahl .regeln{grid-area:auto;margin-top:12px}
+  .tv .leiste{flex-direction:column;align-items:stretch}
+  .tv #weiterZumCode{margin-left:0}
 }
 
 /* Kopf der Figur im Avatar-Kreis */

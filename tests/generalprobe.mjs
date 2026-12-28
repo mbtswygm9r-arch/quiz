@@ -55,11 +55,13 @@ for (let i = 0; i < 4; i++) handys.push(await seite(NAMEN[i], ...GROESSEN[i]));
 async function beitreten() {
   await tv.goto(`${BASE}/host.html`);
   await tv.click('#createLobby');
-  await tv.locator('#mix-multiple_choice').waitFor();
+  await tv.locator('#mix-multiple_choice').waitFor({ state: 'attached' });
   if (MODUS === 'zeitleiste') {
     await tv.click('label:has(input[value=zeitleiste])');
+    await tv.click('#mehrKnopf');
     await tv.click('label:has(input[name=ziel][value="5"])');
   } else {
+    await tv.click('#mehrKnopf');
     for (const [a, n] of Object.entries(MIX)) { await tv.fill(`#mix-${a}`, String(n)); await tv.locator(`#mix-${a}`).blur(); }
   }
   await tv.click('#weiterZumCode');
