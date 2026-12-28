@@ -78,6 +78,10 @@ try {
   }
   await host.locator('#players li').nth(1).waitFor({ timeout: 20000 });
   check(await host.locator('#figuren .figur.da').count() === 2, 'Beide Figuren haben sich umgedreht');
+  // Ben wählt am Handy eine andere Figur, bei Anna ist sie dann vergeben
+  await ben.locator('#figurenwahl button[data-figur="f"]:enabled').click({ timeout: 20000 });
+  await host.locator('#figuren .figur.da[data-figur="f"]').waitFor({ timeout: 20000 });
+  check(await anna.locator('#figurenwahl button.vergeben[data-figur="f"]').waitFor({ timeout: 20000 }).then(() => true, () => false), 'Gewählte Figur sitzt auf der Couch und ist für andere vergeben');
   check((await host.locator('#players b').count()) === 0, 'Spielername wird als Text angezeigt (kein HTML)');
 
   await host.getByRole('button', { name: 'Quiz starten' }).click();

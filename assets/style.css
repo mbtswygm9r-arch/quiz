@@ -4,28 +4,29 @@
 @font-face{font-family:"Inter";src:url("fonts/inter.woff2") format("woff2");font-weight:100 900;font-display:swap}
 
 :root{
-  --bg:#04121f;
-  --bg-2:#071a2b;
-  --surface:#0c2438;
-  --surface-2:#17364f;
-  --line:#3a5a72;
-  --ink:#050a10;            /* Kontur */
-  --text:#f9e8c6;
-  --muted:#b9b39c;
-  --gold:#f3ac2f;
-  --gold-ink:#1a0d04;
-  --hot:#f0702a;
-  --rot:#c4302a;
-  --creme:#f0cf98;
-  --kupfer:#b3703a;
+  /* B-Seite: Creme, Petrol, Orange/Gold, Schwarz, Lavendel, Hitzerot */
+  --creme:#fcebd3;
+  --petrol:#0b4644;
+  --lila:#cb9ace;
+  --rot:#fa2c0e;
+  --bg:#050504;             /* Fernseher */
+  --bg-2:#0c1413;
+  --surface:#0f2f2e;
+  --surface-2:#16504d;
+  --line:#2f716c;
+  --ink:#0d0a08;            /* Kontur */
+  --text:#fcf0dc;
+  --muted:#bdb8a5;
+  --gold:#fcb116;
+  --gold-ink:#0d0a08;
+  --hot:#f26a2e;
   --ok:#6cc58a;
   --ok-bg:rgba(108,197,138,.17);
   --bad:#ff6f5e;
   --bad-bg:rgba(255,111,94,.15);
-  --a:#e8563f;--b:#6aa9cf;--c:#f3b23a;--d:#7dbb9c;
+  --a:#ee6533;--b:#cb9ace;--c:#fcb116;--d:#5bb0a6;
   --radius:18px;
   --kontur:3px solid var(--ink);
-  --wellen:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='40' fill='none' stroke='%23f0cf98' stroke-width='1.6'%3E%3Cg id='a'%3E%3Ccircle cx='40' cy='40' r='38'/%3E%3Ccircle cx='40' cy='40' r='27'/%3E%3Ccircle cx='40' cy='40' r='16'/%3E%3C/g%3E%3C/svg%3E");
   --display:"Lilita One","Arial Rounded MT Bold",Impact,sans-serif;
   --body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
 }
@@ -35,10 +36,10 @@ html{-webkit-text-size-adjust:100%}
 body{
   margin:0;min-height:100vh;min-height:100dvh;
   font-family:var(--body);color:var(--text);line-height:1.4;
-  background:radial-gradient(90vw 70vh at 50% 0,rgba(196,48,42,.3),transparent 75%) fixed,var(--bg);
+  background:var(--petrol);
 }
-/* Wellenmuster wie auf den Jacken */
-body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.07;background:var(--wellen)}
+/* Rillen einer Schallplatte */
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.045;background:repeating-radial-gradient(circle at 100% 0,var(--creme) 0 34px,transparent 34px 84px)}
 
 h1,h2,h3{font-family:var(--display);font-weight:400;letter-spacing:.01em;line-height:1.1;margin:0 0 .4em}
 p{margin:0 0 .8em}
@@ -53,18 +54,18 @@ a{color:var(--gold)}
 .version{font-size:.75rem;color:var(--muted);letter-spacing:.05em}
 
 /* ---------- Bausteine ---------- */
-.card{background:linear-gradient(180deg,var(--surface),var(--bg-2));border:4px solid var(--ink);border-radius:var(--radius);padding:24px;box-shadow:inset 0 3px 0 rgba(240,207,152,.3),0 7px 0 var(--ink)}
+.card{background:var(--bg-2);border:4px solid var(--ink);border-radius:var(--radius);padding:24px;box-shadow:0 7px 0 var(--ink)}
 .box{margin-top:20px}
 
 button,.btn{
   appearance:none;border:var(--kontur);border-radius:14px;cursor:pointer;
   font:inherit;font-family:var(--display);letter-spacing:.02em;
-  padding:13px 22px;background:linear-gradient(#f7b83c 55%,#ee7a26);color:var(--gold-ink);
-  box-shadow:inset 0 3px 0 #ffe2a0,0 5px 0 var(--ink);transition:transform .08s ease,box-shadow .08s ease,filter .15s;
+  padding:13px 22px;background:var(--gold);color:var(--gold-ink);
+  box-shadow:0 5px 0 var(--ink);transition:transform .08s ease,box-shadow .08s ease,filter .15s;
   touch-action:manipulation;-webkit-tap-highlight-color:transparent;
 }
 button:hover{filter:brightness(1.06)}
-button:active{transform:translateY(4px);box-shadow:inset 0 3px 0 #ffe2a0,0 1px 0 var(--ink)}
+button:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--creme);outline-offset:2px}
 button:disabled{opacity:.45;cursor:not-allowed;transform:none;filter:none}
 button.ghost{background:var(--surface-2);color:var(--text);box-shadow:0 4px 0 var(--ink)}
@@ -91,7 +92,7 @@ label{font-size:.85rem;font-weight:700;color:var(--muted);text-transform:upperca
 
 /* Zeitbalken (Breite per --p 0..1) */
 .timebar{height:18px;border-radius:999px;background:var(--bg-2);border:var(--kontur);overflow:hidden}
-.timebar>i{display:block;height:100%;width:calc(var(--p,1)*100%);background:linear-gradient(90deg,var(--hot),var(--gold));border-radius:inherit;transition:width 1s linear}
+.timebar>i{display:block;height:100%;width:calc(var(--p,1)*100%);background:var(--hot);border-radius:inherit;transition:width 1s linear}
 .timebar.urgent>i{background:var(--bad)}
 
 /* =========================================================
@@ -105,35 +106,35 @@ body.tv{font-size:clamp(16px,1.25vw,28px);overflow-x:hidden}
 .tv #status.error{color:var(--bad)}
 .tv main{flex:1;display:flex;flex-direction:column}
 
-/* Start, Lobby und Endstand: Bühne im Format 1536 x 864 (16:9), alle Maße darin in % bzw. cqw.
-   Ebenen: Zimmer, Fernsehinhalt, Figuren, Couch. Das Zimmerbild ist 1536 x 1024 und steht oben und
-   unten über, deshalb füllt es auch 16:10 und 3:2. Was darüber hinausgeht, zeigt das unscharfe Zimmer. */
-body.tv{background:url("bilder/raum-klein.webp") center/cover fixed var(--bg)}
-body.tv::before{opacity:1;background:rgba(2,10,18,.6)}
-.tv .hero{position:fixed;inset:0;overflow:hidden}
+/* Start, Lobby und Endstand: Bühne im Format 1536 x 864 (16:9), der mittlere Teil des 1536 x 1024 großen
+   Zimmerbilds. Maße in % bzw. cqw, umgerechnet aus Bildkoordinaten: x/1536, (y-80)/864.
+   Ebenen: Zimmer, Fernsehinhalt, Figuren, Couch, Namen. Bei 16:10 und 3:2 zeigt das Zimmerbild oben und
+   unten mehr. Darüber hinaus laufen Wand, Sockel und Boden als Farbflächen auf gleicher Höhe weiter. */
+body.tv{background:linear-gradient(var(--creme) 92%,var(--petrol) 0 96%,#ea491c 0) fixed}
+body.tv::before{display:none}
+.tv .hero{--h:min(100vh,56.25vw);position:fixed;inset:0;overflow:hidden;background:linear-gradient(var(--creme) calc(50% + var(--h)*.1597),var(--petrol) 0 calc(50% + var(--h)*.2535),#ea491c 0)}
 .tv .szene{position:absolute;left:50%;top:50%;width:min(177.78vh,100vw);aspect-ratio:16/9;transform:translate(-50%,-50%);transform-origin:50% 0;transition:transform .8s cubic-bezier(.5,0,.2,1);container-type:inline-size}
 .tv .szene::before{content:"";position:absolute;inset:-9.26% 0;background:url("bilder/raum.webp") center/100% 100%}
 .tv .hero h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.tv .szene .aktion{position:absolute;z-index:4;left:50%;top:91.6%;transform:translateX(-50%);display:flex;align-items:center;gap:1.6cqw;white-space:nowrap}
-.tv .szene .aktion button{font-size:2.3cqw;line-height:1.1;padding:.34em 1.1em;border-width:.14em;border-radius:.34em;box-shadow:inset 0 .07em 0 #ffe2a0,0 .16em 0 var(--ink)}
-.tv #start .aktion{top:83.8%;flex-direction:column;gap:.7cqw}
-.tv #start .aktion button{font-size:3cqw}
-.tv .szene .aktion button:disabled{opacity:1;filter:saturate(.35) brightness(.65)}
-.tv .szene .aktion a{font-family:var(--display);font-size:1.5cqw;line-height:1.2;color:var(--text);-webkit-text-stroke:.3em var(--ink);paint-order:stroke fill}
+.tv .szene .aktion{position:absolute;z-index:4;left:50%;top:92.6%;transform:translateX(-50%);display:flex;align-items:center;gap:1.6cqw;white-space:nowrap}
+.tv .szene .aktion button{font-size:2.1cqw;line-height:1.1;padding:.3em 1.1em;border-width:.14em;border-radius:.34em;background:var(--creme);box-shadow:0 .14em 0 var(--ink)}
+.tv #start .aktion{top:89.2%}
+.tv #start .aktion button{font-size:2.8cqw}
+.tv .szene .aktion button:disabled{opacity:1;background:#d9a65a;color:#6b4a1c}
+.tv .szene .aktion a{font-family:var(--display);font-size:1.5cqw;line-height:1.2;color:var(--ink)}
 .tv .topbar{position:relative;z-index:1}
 .tv .shell:has(.hero:not(.hidden)) .topbar{pointer-events:none}
+.tv .shell:has(.hero:not(.hidden)) .version{color:var(--petrol)}
 .tv .shell:has(.hero:not(.hidden)) .brand,.tv #status:not(.error){visibility:hidden}
-@media (min-aspect-ratio:181/100){.tv .szene{mask-image:linear-gradient(90deg,transparent,#000 5%,#000 95%,transparent)}}
-/* Höher als das Zimmerbild: oben und unten weich auslaufen */
-@media (max-aspect-ratio:3/2){.tv .szene::before{mask-image:linear-gradient(transparent,#000 7%,#000 93%,transparent)}}
+.tv .shell:has(.hero:not(.hidden)) #status.error{padding:.3em .8em;border-radius:.5em;background:var(--bg)}
 /* Hochkant: Fernseher groß, Seiten angeschnitten */
-@media (max-aspect-ratio:9/10){.tv .szene{width:180vw}}
+@media (max-aspect-ratio:9/10){.tv .szene{width:158vw}.tv .hero{--h:88.9vw}}
 
-/* Fernsehinhalt: Innenfläche 760 x 405 bei 390/103 im Originalbild */
+/* Fernsehinhalt: Bildfläche 946 x 438 bei 294/124 im Zimmerbild */
+.tv .schirm{position:absolute;left:19.14%;top:5.09%;width:61.59%;height:50.69%;font-size:1.19cqw}
 /* Beim Einstellen fährt die Kamera an den Fernseher heran */
-.tv [data-schritt=einstellungen] .raum{transform:translate(-50%,-48%) scale(1.84)}
-.tv .schirm{position:absolute;left:25.39%;top:2.66%;width:49.48%;height:46.88%;font-size:1.1cqw;background:radial-gradient(80% 90% at 50% 40%,rgba(28,66,96,.55),transparent)}
-.tv .schirm .titel{position:absolute;inset:0;margin:auto;height:94%;width:auto}
+.tv [data-schritt=einstellungen] .raum{transform:translate(-50%,-48.7%) scale(1.6)}
+.tv .schirm .titel{position:absolute;inset:0;margin:auto;height:88%;width:auto}
 .tv .schirm>div{position:absolute;inset:0;padding:.9em 1.3em;transition:opacity .4s}
 .tv [data-schritt=einstellungen] .beitritt,.tv [data-schritt=code] .einstellungen{opacity:0;pointer-events:none}
 .tv .schirm label{font-size:.82em}
@@ -150,6 +151,7 @@ body.tv::before{opacity:1;background:rgba(2,10,18,.6)}
 .tv .schirm .mix-zeile input{padding:.2em;border-width:.1em;border-radius:.4em}
 .tv #questionPool{font-size:.85em;margin:.4em 0}
 .tv #weiterZumCode{margin-top:auto;font-size:1.3em;padding:.5em 1em}
+.tv .schirm .beitritt{font-size:1.15em}
 .tv .beitritt{display:flex;align-items:center;justify-content:center;gap:2.2em}
 .tv #qr{flex:none;background:#fff;border-radius:.7em;padding:.8em;height:95%;aspect-ratio:1;border:.25em solid var(--ink);box-shadow:0 0 0 .25em var(--creme)}
 .tv #qr svg{display:block;width:100%;height:100%}
@@ -161,12 +163,23 @@ body.tv::before{opacity:1;background:rgba(2,10,18,.6)}
 .tv #joinLink{color:var(--muted);font-size:.82em;max-width:26em;overflow-wrap:anywhere;margin:0 0 .9em}
 .tv #zuEinstellungen{font-size:.9em;padding:.4em .9em}
 
-/* Vier Figuren (Bilder 2:3) hinter der Couch, Namen auf der Lehne. --x = Mitte des Platzes in % */
-.tv .figur{position:absolute;left:calc((var(--x) - var(--w)/2)*1%);top:calc(var(--y)*1%);width:calc(var(--w)*1%);aspect-ratio:2/3;transition:left .5s cubic-bezier(.3,1.3,.5,1);animation:hinsetzen .45s cubic-bezier(.2,1.3,.4,1)}
-.tv .figur:nth-child(1){--x:14;--y:51.2;--w:24.74}
-.tv .figur:nth-child(2){--x:38;--y:52.9;--w:24.74}
-.tv .figur:nth-child(3){--x:62;--y:50.9;--w:22.79}
-.tv .figur:nth-child(4){--x:86;--y:52.3;--w:24.74}
+/* Figuren (Bilder 2:3) hinter der Couch. --x = Mitte des Platzes, --w = Breite, --y = Oberkante,
+   alles in Pixeln des Zimmerbilds. Vorder- und Rückansicht teilen sich dieselbe Box. */
+.tv .figur{position:absolute;left:calc((var(--x) - var(--w)/2)/1536*100%);top:calc((var(--y) - 80)/864*100%);width:calc(var(--w)/1536*100%);aspect-ratio:2/3;transition:left .5s cubic-bezier(.3,1.3,.5,1);animation:hinsetzen .45s cubic-bezier(.2,1.3,.4,1)}
+.tv .figur:nth-child(1){--x:335}
+.tv .figur:nth-child(2){--x:624}
+.tv .figur:nth-child(3){--x:910}
+.tv .figur:nth-child(4){--x:1196}
+.tv [data-figur=a]{--w:350;--y:548}
+.tv [data-figur=b]{--w:280;--y:554}
+.tv [data-figur=c]{--w:300;--y:554}
+.tv [data-figur=d]{--w:290;--y:545}
+.tv [data-figur=e]{--w:270;--y:530}
+.tv [data-figur=f]{--w:290;--y:554}
+.tv [data-figur=g]{--w:330;--y:553}
+.tv [data-figur=h]{--w:300;--y:553}
+.tv [data-figur=i]{--w:280;--y:534}
+.tv [data-figur=j]{--w:300;--y:540}
 .tv .figur img{position:absolute;inset:0;width:100%;height:100%;transform-origin:50% 100%}
 /* Umdrehen: Rücken wird schmal, dann kommt das Gesicht mit Schwung hervor */
 .tv .figur .hinten{transition:transform .2s .28s ease-out}
@@ -175,23 +188,35 @@ body.tv::before{opacity:1;background:rgba(2,10,18,.6)}
 .tv .figur.da .vorn{transform:none;transition:transform .5s .2s cubic-bezier(.3,1.9,.5,1)}
 .tv .figur.da{animation:hopser .7s ease-out}
 .tv .figur.sieger{animation:hopser 1.8s ease-out infinite}
-.tv .sofa{position:absolute;left:.65%;top:81.5%;width:98.7%;aspect-ratio:1516/427;background:url("bilder/sofa.webp") center/100% 100%;pointer-events:none}
+.tv .sofa{position:absolute;left:6.055%;top:47.8%;width:87.89%;aspect-ratio:3/2;background:url("bilder/sofa.webp") center/100% 100%;pointer-events:none}
 .tv .namen{list-style:none;margin:0;padding:0}
-.tv .namen li{position:absolute;left:calc(var(--x)*1% - 12%);top:84.3%;width:24%;text-align:center;transition:left .5s cubic-bezier(.3,1.3,.5,1)}
-.tv .namen .name{display:inline-block;max-width:92%;padding:.16em .7em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:.12em solid var(--ink);border-radius:.4em;box-shadow:0 .13em 0 var(--ink);background:#f9e3b4;color:var(--ink);font-family:var(--display);font-size:2.1cqw;line-height:1.15}
+.tv .namen li{position:absolute;left:calc(var(--x)/1536*100% - 9.2%);top:85.8%;width:18.4%;text-align:center;transition:left .5s cubic-bezier(.3,1.3,.5,1)}
+.tv .namen .name{display:inline-block;max-width:92%;padding:.16em .7em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:.12em solid var(--ink);border-radius:.4em;box-shadow:0 .13em 0 var(--ink);background:var(--creme);color:var(--ink);font-family:var(--display);font-size:2.1cqw;line-height:1.15}
 .tv .namen .neu{animation:pop .4s .45s cubic-bezier(.2,1.4,.4,1) backwards}
 .tv [data-schritt=einstellungen] .namen,.tv [data-schritt=einstellungen] .aktion{visibility:hidden}
 @keyframes hinsetzen{from{transform:translateY(30%);opacity:0}}
-@keyframes hopser{30%{transform:translateY(-5%)}60%{transform:none}78%{transform:translateY(-1.5%)}}
+@keyframes hopser{30%{transform:translateY(-2.2%)}60%{transform:none}78%{transform:translateY(-.7%)}}
 /* Kleine Bildschirme (Handy, geteilte Ansicht): Einstellungen als normale Liste */
 @media (max-width:700px){
-  .tv [data-schritt=einstellungen] .raum{position:static;width:auto;height:100%;aspect-ratio:auto;transform:none;mask-image:none}
+  .tv [data-schritt=einstellungen] .raum{position:static;width:auto;height:100%;aspect-ratio:auto;transform:none}
   .tv [data-schritt=einstellungen] .raum::before{display:none}
   .tv [data-schritt=einstellungen] :is(.beitritt,.figuren,.sofa,.namen,.aktion){display:none}
   .tv [data-schritt=einstellungen] .schirm{position:static;width:auto;height:100%;font-size:15px;border-radius:0;overflow:auto}
   .tv [data-schritt=einstellungen] .einstellungen{position:static;grid-template-columns:1fr;gap:0;padding:14px}
 }
 
+/* Kopf der Figur im Avatar-Kreis */
+.avatar[data-figur]{background-color:var(--creme);background-repeat:no-repeat;background-origin:border-box}
+.avatar[data-figur=a]{background-size:4.65em auto;background-position:-1.31em -0.50em}
+.avatar[data-figur=b]{background-size:2.38em auto;background-position:-0.18em -0.30em}
+.avatar[data-figur=c]{background-size:2.50em auto;background-position:-0.24em -0.66em}
+.avatar[data-figur=d]{background-size:2.28em auto;background-position:-0.14em -0.24em}
+.avatar[data-figur=e]{background-size:2.28em auto;background-position:-0.14em -0.07em}
+.avatar[data-figur=f]{background-size:2.28em auto;background-position:-0.12em -0.16em}
+.avatar[data-figur=g]{background-size:3.30em auto;background-position:-0.68em -0.94em}
+.avatar[data-figur=h]{background-size:2.50em auto;background-position:-0.22em 0.12em}
+.avatar[data-figur=i]{background-size:2.28em auto;background-position:-0.13em -0.33em}
+.avatar[data-figur=j]{background-size:2.28em auto;background-position:-0.13em -0.11em}
 /* Avatar-Kreis mit Initiale */
 .avatar{flex:none;display:inline-grid;place-items:center;width:2em;height:2em;border-radius:50%;border:var(--kontur);font-family:var(--display);color:var(--ink);background:var(--av,var(--gold));font-size:.95em}
 
@@ -206,10 +231,10 @@ body.tv::before{opacity:1;background:rgba(2,10,18,.6)}
 .tv #countdown{font-size:clamp(48px,5.5vw,120px);color:var(--gold);min-width:2ch;text-align:right;font-variant-numeric:tabular-nums}
 .tv .clock .unit{font-size:1.4em;color:var(--muted)}
 .tv .clock.urgent #countdown{color:var(--bad);animation:pulse 1s ease-in-out infinite}
-/* Während der Fragen füllt der Fernseher das Bild, dahinter liegt unscharf das Zimmer */
+/* Während der Fragen füllt der Fernseher das Bild, drumherum Wand und Boden */
 /* sonst rutscht der Rand des Rahmens aus dem Body und die Seite scrollt ein paar Pixel */
 body.tv{display:flow-root}
-.tv .shell:has(#quiz:not(.hidden)){position:relative;margin:2.6vh 1.9vw;min-height:calc(100dvh - 5.2vh);padding:1.6vh 2.4vw 2vh;border:.55vw solid #0a0c10;outline:max(2px,.16vw) solid var(--kupfer);border-radius:.7vw;background:radial-gradient(90% 80% at 50% 0,#0d2a42,#04121f 80%);box-shadow:0 0 0 .5vw #0a0c10,0 1.4vh 5vh .5vw #000}
+.tv .shell:has(#quiz:not(.hidden)){position:relative;margin:2.6vh 1.9vw;min-height:calc(100dvh - 5.2vh);padding:1.6vh 2.4vw 2vh;background:var(--bg)}
 /* Logo neben der Uhr statt in eigener Zeile, das lässt der Frage mehr Platz */
 @media (min-width:901px){
   .tv .shell:has(#quiz:not(.hidden)) .topbar{position:absolute;top:1.6vh;right:13vw;flex-direction:row-reverse;margin:0}
@@ -230,7 +255,7 @@ body.tv{display:flow-root}
 
 /* Auflösung */
 .tv #reveal{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2vw;align-items:start}
-.tv #correctAnswer{grid-column:1/-1;padding:.6em .9em;border-radius:18px;border:4px solid var(--ink);box-shadow:inset 0 4px 0 rgba(255,255,255,.45),0 7px 0 var(--ink);background:var(--ok);color:#04200f;font-family:var(--display);font-size:clamp(28px,min(2.7vw,4.8vh),64px);line-height:1.1;animation:slam .45s cubic-bezier(.2,1.5,.4,1)}
+.tv #correctAnswer{grid-column:1/-1;padding:.6em .9em;border-radius:18px;border:4px solid var(--ink);box-shadow:0 7px 0 var(--ink);background:var(--ok);color:#04200f;font-family:var(--display);font-size:clamp(28px,min(2.7vw,4.8vh),64px);line-height:1.1;animation:slam .45s cubic-bezier(.2,1.5,.4,1)}
 .tv #correctAnswer small{display:block;font-family:var(--body);font-weight:800;font-size:.32em;letter-spacing:.2em;opacity:.75}
 .tv #answers{display:grid;grid-template-columns:repeat(auto-fill,minmax(16em,1fr));gap:.7em;grid-column:1/-1}
 /* Name über der Antwort: lange Namen drücken sie sonst auf einen Buchstaben je Zeile zusammen */
@@ -268,9 +293,9 @@ body.tv{display:flow-root}
 .tv #finalScores li.platz1 .rank{color:inherit}
 /* Statistik und ewige Bestenliste auf dem Fernseher */
 .tv .szene .wahl{gap:.8cqw}
-.tv .szene .wahl button{font-size:1.7cqw}
-.tv .szene .wahl button.ghost{box-shadow:0 .16em 0 var(--ink)}
-.tv #start .links{display:flex;gap:2.4cqw}
+.tv .szene .wahl button{font-size:1.6cqw}
+.tv .szene .wahl button.ghost{background:none;color:var(--ink);border-color:transparent;box-shadow:none}
+.tv #start .links{display:flex;flex-direction:column;gap:.5cqw}
 .tv :is(.statistik,.bestenliste){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.7em}
 .tv :is(.statistik,.bestenliste) h2{font-size:1.9em;color:var(--gold);margin:0}
 .tv :is(.statistik,.bestenliste) p{margin:0;font-size:.95em;color:var(--muted);text-align:center;text-wrap:balance}
@@ -286,7 +311,7 @@ body.tv{display:flow-root}
 .tv .schirm td:first-child{border-radius:.4em 0 0 .4em}
 .tv .schirm td:last-child{border-radius:0 .4em .4em 0}
 .tv .schirm :is(th,td).links-buendig{text-align:left}
-.tv .schirm tr.dabei td{background:#24506e}
+.tv .schirm tr.dabei td{background:var(--surface-2)}
 .tv .schirm tr.erster td{background:var(--gold);color:var(--gold-ink)}
 .tv .statistik:has(tr:nth-child(5)) table{font-size:.85em}
 
@@ -334,7 +359,7 @@ body.phone{font-size:17px}
   --opt:var(--a);
   display:flex;align-items:center;gap:14px;text-align:left;
   min-height:72px;padding:12px 14px;border-radius:18px;
-  background:var(--opt);color:var(--ink);border:4px solid var(--ink);box-shadow:inset 0 3px 0 rgba(255,255,255,.45),0 5px 0 var(--ink);
+  background:var(--opt);color:var(--ink);border:4px solid var(--ink);box-shadow:0 5px 0 var(--ink);
   font-size:1.2rem;font-weight:400;line-height:1.2;margin:0;overflow-wrap:anywhere
 }
 .phone #options button::before{content:attr(data-key);flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:var(--ink);color:var(--opt);font-family:var(--display);font-size:1.3rem}
@@ -394,18 +419,30 @@ body.phone{font-size:17px}
 /* Beitreten und Lobby: die Runde vom Sofa sitzt am unteren Rand */
 .phone.sofa .shell{padding-bottom:0}
 .phone.sofa main{flex:none;margin-top:3vh}
-.phone.sofa .shell::after{content:"";width:calc(100% + 36px);aspect-ratio:1100/423;margin:auto -18px 0;background:url("bilder/couch.webp") center bottom/100% auto no-repeat}
+.phone.sofa .shell::after{content:"";width:calc(100% + 36px);aspect-ratio:1100/517;margin:auto -18px 0;background:url("bilder/couch.webp") center bottom/100% auto no-repeat}
 @media (max-height:560px){.phone.sofa .shell::after{display:none}}
 .phone .state .icon{font-size:4rem;line-height:1;margin-bottom:10px}
 .phone .state .big{font-family:var(--display);font-size:2.4rem;line-height:1;margin-bottom:.3em}
-.phone #result.ok{border-color:var(--ok);background:linear-gradient(180deg,rgba(108,197,138,.34),var(--bg-2))}
-.phone #result.bad{border-color:var(--bad);background:linear-gradient(180deg,rgba(255,111,94,.3),var(--bg-2))}
+.phone #result.ok{border-color:var(--ok);background:#12382a}
+.phone #result.bad{border-color:var(--bad);background:#401a14}
 .phone #resultText{font-family:var(--display);font-size:2.6rem;line-height:1;margin:0 0 16px;animation:slam .45s cubic-bezier(.2,1.5,.4,1)}
 .phone #resultText:not(.richtig):not(.falsch){color:var(--muted)}
 .phone .loesung{padding:14px;border-radius:14px;background:rgba(0,0,0,.3);font-weight:800}
 .phone .loesung .info{margin:8px 0 0;font-weight:600;font-size:.95rem;color:var(--muted)}
 .phone .pausebar{margin-top:6px}
 .phone .pausebar button{font-size:1rem;padding:12px}
+
+/* Figurenwahl im Warteraum */
+.phone .waiting:has(.figurenwahl){padding:18px 14px}
+.phone .figuren-titel{font-size:1.35rem;margin:14px 0 8px}
+.phone .figurenwahl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.phone .figurenwahl button{display:flex;flex-direction:column;align-items:center;padding:6px 2px 5px;border-radius:12px;background:var(--creme);font-size:min(.8rem,3.4vw);line-height:1.2;box-shadow:none;transform:none}
+.phone .figurenwahl img{display:block;width:100%;aspect-ratio:2/3;pointer-events:none}
+.phone .figurenwahl button[aria-pressed=true]{background:var(--gold);box-shadow:0 0 0 3px var(--creme)}
+.phone .figurenwahl button:disabled{opacity:1}
+.phone .figurenwahl button.vergeben{background:var(--surface-2);color:var(--muted)}
+.phone .figurenwahl button.vergeben img{opacity:.25}
+@media (max-height:740px){.phone .waiting:has(.figurenwahl) .eq{display:none}}
 
 /* =========================================================
    Admin
@@ -439,7 +476,7 @@ body.admin{font-size:16px}
 .admin .frage strong{font-size:1.1rem}
 .admin .frage .tag{display:inline-block;margin:6px 0 4px;padding:2px 10px;border-radius:999px;background:var(--surface-2);font-size:.75rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .admin .frage .tag.fehlt{background:var(--hot);color:#fff}
-.admin .frage .tag.music{background:rgba(240,112,42,.18);color:var(--hot)}
+.admin .frage .tag.music{background:rgba(242,106,46,.18);color:var(--hot)}
 .admin .optionen{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;margin:8px 0 12px}
 .admin .klein{font-size:.9rem;color:var(--muted)}
 .admin .optionen .korrekt{color:var(--ok);font-weight:700}
@@ -449,7 +486,7 @@ body.admin{font-size:16px}
 
 /* ---------- Animationen ---------- */
 @keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
-@keyframes slam{0%{transform:scale(1.25) rotate(-2deg);opacity:0}100%{transform:none;opacity:1}}
+@keyframes slam{0%{transform:scale(.85) rotate(-1.5deg);opacity:0}100%{transform:none;opacity:1}}
 @keyframes pulse{50%{transform:scale(1.08)}}
 @keyframes float{50%{transform:translateY(-10px) rotate(4deg)}}
 @keyframes eq{0%,100%{height:20%}50%{height:100%}}
@@ -510,7 +547,7 @@ textarea{resize:vertical;line-height:1.4}
 .tv .clip-bar .seg{position:relative;height:3.2em;border-radius:12px;border:var(--kontur);background:var(--surface-2);overflow:hidden;display:grid;place-items:center;font-weight:800;color:var(--muted)}
 .tv .clip-bar .seg span{position:relative}
 .tv .clip-bar .seg i{position:absolute;inset:0;background:var(--gold);transform:scaleX(0);transform-origin:left}
-.tv .clip-bar .seg.frei{background:rgba(243,172,47,.22);color:var(--gold)}
+.tv .clip-bar .seg.frei{background:rgba(252,177,22,.22);color:var(--gold)}
 .tv .clip-bar .seg.jetzt{box-shadow:inset 0 0 0 3px var(--gold);color:var(--text)}
 .tv .clip-bar .seg.laeuft span{color:#fff;mix-blend-mode:difference}
 .tv .clip-bar .seg.laeuft i{animation:clip var(--dur,1s) linear forwards}
@@ -535,7 +572,7 @@ textarea{resize:vertical;line-height:1.4}
 .admin label.treffer input{width:auto;margin:0;flex:none}
 .admin progress{width:100%;height:10px;accent-color:var(--gold);margin:4px 0 12px}
 .admin .nur-pruefen .treffer:not(.pruefen){display:none}
-.admin .treffer .tag{align-self:flex-start;margin-top:4px;padding:1px 8px;border-radius:999px;font-size:.72rem;font-weight:800;background:rgba(240,112,42,.18);color:var(--hot)}
+.admin .treffer .tag{align-self:flex-start;margin-top:4px;padding:1px 8px;border-radius:999px;font-size:.72rem;font-weight:800;background:rgba(242,106,46,.18);color:var(--hot)}
 .admin label.treffer input{margin:0;flex:none}
 /* Fragen-Mix in der Lobby */
 .mix-zeile{display:flex;align-items:center;gap:.5em;margin:.35em 0}

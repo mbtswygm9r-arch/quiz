@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#04121f">
+<meta name="theme-color" content="#fcebd3">
 <title>Deutschrap-Quiz – TV</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/style.css">
@@ -12,20 +12,20 @@
 <body class="tv">
 <div class="shell">
 <header class="topbar">
-<div class="brand"><img src="assets/bilder/logo.webp" alt="Deutschrap-Quiz" width="1100" height="611"></div>
-<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><span class="version">v32</span></div>
+<div class="brand"><img src="assets/bilder/logo.webp" alt="Deutschrap-Quiz" width="1100" height="697"></div>
+<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><span class="version">v33</span></div>
 </header>
 
 <main>
 <section id="start" class="hero">
 <h1>Deutschrap-Quiz</h1>
 <div class="szene raum">
-<div class="schirm"><img class="titel" src="assets/bilder/logo.webp" alt="" width="1100" height="611"><div id="startListe" class="bestenliste hidden"></div></div>
+<div class="schirm"><img class="titel" src="assets/bilder/logo.webp" alt="" width="1100" height="697"><div id="startListe" class="bestenliste hidden"></div></div>
 <div class="figuren" aria-hidden="true">
-<div class="figur"><img src="assets/bilder/figur1-hinten.webp" alt=""></div>
-<div class="figur"><img src="assets/bilder/figur2-hinten.webp" alt=""></div>
-<div class="figur"><img src="assets/bilder/figur3-hinten.webp" alt=""></div>
-<div class="figur"><img src="assets/bilder/figur4-hinten.webp" alt=""></div>
+<div class="figur" data-figur="a"><img src="assets/bilder/figur-a-hinten.webp" alt=""></div>
+<div class="figur" data-figur="b"><img src="assets/bilder/figur-b-hinten.webp" alt=""></div>
+<div class="figur" data-figur="i"><img src="assets/bilder/figur-i-hinten.webp" alt=""></div>
+<div class="figur" data-figur="j"><img src="assets/bilder/figur-j-hinten.webp" alt=""></div>
 </div>
 <div class="sofa"></div>
 <div class="aktion">
@@ -154,6 +154,7 @@ import{fehlertext}from"./assets/netz.js";
 import{PIXEL,pixelbild}from"./assets/pixelbild.js";
 import{LEVEL}from"./assets/schwierigkeit.js";
 import{jahre}from"./assets/zeitleiste.js";
+import{FIGUREN,REIHENFOLGE,bild,ladeVor}from"./assets/figuren.js";
 import{baueStatistik,baueBestenliste}from"./assets/statistik.js";
 const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT");
 const $=id=>document.getElementById(id);
@@ -180,8 +181,11 @@ function code(){const c="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let s="";for(let i=0;
 function sendControl(action,payload={}){controlChannel?.send({type:"broadcast",event:"control",payload:{action,...payload}})}
 // DOM-Hilfsmittel: Text immer über textContent (Spielernamen sind Nutzereingaben)
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n}
-const AV_COLORS=["#e8563f","#6aa9cf","#f3b23a","#7dbb9c","#f0cf98","#f2917f"];
-function avatar(name){const a=el("span","avatar",(name||"?").trim().charAt(0).toUpperCase()||"?");let h=0;for(const c of name||"")h=(h*31+c.charCodeAt(0))>>>0;a.style.setProperty("--av",AV_COLORS[h%AV_COLORS.length]);return a}
+const AV_COLORS=["#ea5a2b","#cb9ace","#fcb116","#4fa39a","#fcebd3","#fa5a3e"];
+function avatar(name){const a=el("span","avatar",(name||"?").trim().charAt(0).toUpperCase()||"?");let h=0;for(const c of name||"")h=(h*31+c.charCodeAt(0))>>>0;a.style.setProperty("--av",AV_COLORS[h%AV_COLORS.length]);
+// Mit Figur zeigt der Kreis deren Kopf statt der Initiale
+const f=figurVonName.get(name);if(f){a.textContent="";a.dataset.figur=f;a.style.backgroundImage=`url("${bild(f,"vorn")}")`}
+return a}
 function setCountdown(sec){
 $("countdown").textContent=sec;
 const total=round?.step_count>1?(istZitat()?ZITAT_TIME_S:STEP_TIME_S)[(round.step||1)-1]:(lobby?.time_limit_s??40);
@@ -314,34 +318,60 @@ const h=new URL(location.href);h.searchParams.set("lobby",lobby.code);history.re
 show("start",false);
 const m=merker(),wunsch=Number(m.spieler||new URLSearchParams(location.search).get("spieler"));
 if(wunsch>=1&&wunsch<=PLAETZE.length)spielerzahl=wunsch;
+figuren=m.figuren||{};
 $("spielerzahl").querySelector(`[value="${spielerzahl}"]`).checked=true;
 zeigeSchritt(m.schritt==="code"?"code":"einstellungen");zeigeFiguren();
 }
 
 // ---------- Lobby auf der Couch ----------
-// Mitte der Sitzplätze in % der Szenenbreite, je nach Anzahl der Figuren
-const PLAETZE=[[50],[38,62],[25,50,75],[14,38,62,86]];
+// Mitte der Sitzplätze auf der 1536 px breiten Bühne, je nach Anzahl der Figuren
+const PLAETZE=[[765],[624,910],[480,767,1054],[335,624,910,1196]];
 let spielerzahl=4,mitspieler=[];
 // Schritt und Spielerzahl überstehen einen Reload; gemerkt wird nur die aktuelle Lobby
 function merker(){try{const m=JSON.parse(localStorage.getItem("quiz_host_lobby"));return m?.code===lobby.code?m:{}}catch(e){return{}}}
-function merke(){localStorage.setItem("quiz_host_lobby",JSON.stringify({code:lobby.code,schritt:$("lobby").dataset.schritt,spieler:spielerzahl}))}
+function merke(){localStorage.setItem("quiz_host_lobby",JSON.stringify({code:lobby.code,schritt:$("lobby").dataset.schritt,spieler:spielerzahl,figuren}))}
 function zeigeSchritt(s){
 $("lobby").dataset.schritt=s;merke();
 // Verdeckte Knöpfe sollen auch per Tastatur nicht erreichbar sein
 document.querySelector(".einstellungen").inert=s==="code";
 document.querySelector(".beitritt").inert=$("startQuiz").inert=s!=="code";
 }
-// Beide Ansichten vorab laden und dekodieren, damit das Umdrehen nicht ruckelt
-const vorgeladen=[1,2,3,4].flatMap(i=>["hinten","vorn"].map(seite=>{const b=new Image();b.src=`assets/bilder/figur${i}-${seite}.webp`;b.decode().catch(()=>{});return b}));
+const vorgeladen=ladeVor();
+// Wer welche Figur hat: {Spieler-ID: Figur}. Jede gibt es pro Lobby nur einmal, die Vergabe macht der Fernseher.
+let figuren={};
+const figurVonName=new Map();
+const freieFiguren=()=>REIHENFOLGE.filter(f=>!Object.values(figuren).includes(f));
+function verteileFiguren(players){
+const ohne=[...players].sort((a,b)=>a.joined_at<b.joined_at?-1:1).filter(p=>!figuren[p.id]);
+let neu=false;
+for(const p of ohne){const f=freieFiguren()[0];if(f){figuren[p.id]=f;neu=true}}
+for(const p of players)figurVonName.set(p.display_name,figuren[p.id]);
+if(neu){merke();sendeFiguren()}
+}
+function sendeFiguren(){sendControl("figuren",{figuren})}
+// Wunsch von einem Handy: gilt nur in der Lobby und nur, wenn die Figur noch frei ist
+async function waehleFigur({spieler,figur}){
+if(!mitspieler.some(p=>p.id===spieler))await loadPlayers();
+if(lobby.status==="waiting"&&FIGUREN[figur]&&mitspieler.some(p=>p.id===spieler)&&freieFiguren().includes(figur)){
+figuren[spieler]=figur;merke();verteileFiguren(mitspieler);zeigeFiguren();
+}
+sendeFiguren();
+}
+function baueFigur(id){
+const f=el("div","figur");f.dataset.figur=id;
+for(const seite of["hinten","vorn"]){const b=el("img",seite);b.decoding="sync";b.src=bild(id,seite);b.alt="";f.append(b)}
+return f;
+}
 // Figuren von hinten; wer beigetreten ist, dreht sich um. n = Zahl der Plätze auf der Couch
 function setzeFiguren(box,liste,dabei,n){
+// Freie Plätze zeigen die Figur, die der nächste Gast ohne eigene Wahl bekommt
+const frei=freieFiguren(),wer=Array.from({length:n},(_,i)=>dabei[i]&&figuren[dabei[i].id]||frei.shift());
 while(box.children.length>n)box.lastChild.remove();
-while(box.children.length<n){
-const i=box.children.length+1,f=el("div","figur");
-for(const seite of["hinten","vorn"]){const b=el("img",seite);b.decoding="sync";b.src=`assets/bilder/figur${i}-${seite}.webp`;b.alt="";f.append(b)}
-box.append(f);
-}
-[...box.children].forEach((f,i)=>{f.style.setProperty("--x",PLAETZE[n-1][i]);f.classList.toggle("da",i<dabei.length)});
+wer.forEach((id,i)=>{
+const alt=box.children[i];
+if(!alt)box.append(baueFigur(id));else if(alt.dataset.figur!==id)alt.replaceWith(baueFigur(id));
+const f=box.children[i];f.style.setProperty("--x",PLAETZE[n-1][i]);f.classList.toggle("da",i<dabei.length);
+});
 const alt=new Set([...liste.children].map(li=>li.dataset.id));
 liste.replaceChildren(...dabei.map((p,i)=>{
 const li=el("li",alt.has(p.id)?null:"neu");
@@ -393,6 +423,7 @@ if(!lobby)return;
 const stand=round?.id+":"+round?.step;
 const{data:players}=await supabase.from("players").select("*").eq("lobby_id",lobby.id).order("score",{ascending:false}).order("joined_at");
 if(!players)return;
+verteileFiguren(players);
 if(!round&&JSON.stringify(players)!==JSON.stringify(mitspieler)){mitspieler=players;zeigeFiguren()}
 spielerDa=players.length>0;startErlauben();
 // Platz mit Gleichstand: gleiche Punkte = gleicher Platz
@@ -677,6 +708,7 @@ if(error){setStatus("Fehler: "+fehlertext(error),"error");setTimeout(showEnd,200
 for(const p of data.players)karten.set(p.id,p.cards.length);
 }
 fehlerWeg();
+verteileFiguren(players||[]);
 const top=(players||[]).filter(p=>p.score===players[0].score).map(p=>p.display_name);
 $("winner").textContent=!top.length?"Kein Sieger.":top.length===1?`${top[0]} gewinnt!`:`${top.slice(0,-1).join(", ")} und ${top.at(-1)} gewinnen!`;
 $("finalScores").replaceChildren(...(players||[]).map(p=>{const rank=1+players.filter(o=>o.score>p.score).length;const li=el("li","platz"+rank);li.append(el("span","rank",rank),avatar(p.display_name),el("span","name",p.display_name),el("span","pts",karten.has(p.id)?`${karten.get(p.id)} ${karten.get(p.id)===1?"Karte":"Karten"}`:`${p.score} Pkt`));return li}));
@@ -744,6 +776,8 @@ controlChannel.on("broadcast",{event:"control"},({payload})=>{
 if(payload.action==="pause")pauseGame(false);
 if(payload.action==="resume")resumeGame(false);
 if(payload.action==="replay")nochmal();
+if(payload.action==="figur?")sendeFiguren();
+if(payload.action==="figur")waehleFigur(payload);
 }).subscribe();
 }
 
