@@ -56,7 +56,7 @@ try {
 
   // Erst die Einstellungen auf dem Fernseher, dann der QR-Code mit der Couch
   await host.locator('label:has(input[name="spielerzahl"][value="2"])').click();
-  check(await host.locator('.figur').count() === 2, 'Zwei Figuren auf der Couch');
+  check(await host.locator('#figuren .figur').count() === 2, 'Zwei Figuren auf der Couch');
   // Fragen-Mix: höchstens 5 Fragen, je nach Bestand mindestens 2, 40 s
   await host.locator('#mix input').first().waitFor({ timeout: 20000 });
   for (const [art, n] of [['multiple_choice', 2], ['image', 1], ['music', 2], ['music_steps', 0]]) {
@@ -76,7 +76,7 @@ try {
     await page.locator('#wartenBox').waitFor({ state: 'visible', timeout: 20000 });
   }
   await host.locator('#players li').nth(1).waitFor({ timeout: 20000 });
-  check(await host.locator('.figur.da').count() === 2, 'Beide Figuren haben sich umgedreht');
+  check(await host.locator('#figuren .figur.da').count() === 2, 'Beide Figuren haben sich umgedreht');
   check((await host.locator('#players b').count()) === 0, 'Spielername wird als Text angezeigt (kein HTML)');
 
   await host.getByRole('button', { name: 'Quiz starten' }).click();
