@@ -68,7 +68,8 @@ try {
   await host.locator('label:has(input[name="timeLimit"][value="40"])').click();
   await host.getByRole('button', { name: 'Weiter zum QR-Code' }).click();
 
-  for (const [page, name] of [[anna, 'Anna <b>x</b>'], [ben, 'Ben']]) {
+  // „Test …“ im Namen: Das Spiel zählt nicht für die Bestenliste
+  for (const [page, name] of [[anna, 'Test Anna <b>x</b>'], [ben, 'Test Ben']]) {
     await page.goto(`${BASE}/join.html?lobby=${code}`);
     await page.locator('#nameInput').fill(name);
     await page.getByRole('button', { name: 'Weiter' }).click();
@@ -162,6 +163,12 @@ try {
   await host.locator('#end').waitFor({ state: 'visible', timeout: 30000 });
   check(true, `Quiz endet nach ${total} Fragen`);
   await anna.locator('#finished').waitFor({ state: 'visible', timeout: 20000 });
+
+  await host.getByRole('button', { name: 'Statistik' }).click();
+  await host.locator('#statistik').waitFor({ state: 'visible', timeout: 15000 });
+  await host.getByRole('button', { name: 'Bestenliste' }).click();
+  const liste = await host.locator('#bestenliste').innerText();
+  check(liste.includes('zählt nicht'), 'Statistik und Bestenliste am TV, Testspiel zählt nicht');
 
   if (errors.length) throw new Error('Browserfehler:\n' + errors.join('\n'));
   console.log('E2E-Test erfolgreich.');

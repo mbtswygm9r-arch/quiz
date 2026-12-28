@@ -13,14 +13,14 @@
 <div class="shell">
 <header class="topbar">
 <div class="brand"><img src="assets/bilder/logo.webp" alt="Deutschrap-Quiz" width="1100" height="611"></div>
-<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><span class="version">v27</span></div>
+<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><span class="version">v28</span></div>
 </header>
 
 <main>
 <section id="start" class="hero">
 <h1>Deutschrap-Quiz</h1>
 <div class="szene raum">
-<div class="schirm"><img class="titel" src="assets/bilder/logo.webp" alt="" width="1100" height="611"></div>
+<div class="schirm"><img class="titel" src="assets/bilder/logo.webp" alt="" width="1100" height="611"><div id="startListe" class="bestenliste hidden"></div></div>
 <div class="figuren" aria-hidden="true">
 <div class="figur"><img src="assets/bilder/figur1-hinten.webp" alt=""></div>
 <div class="figur"><img src="assets/bilder/figur2-hinten.webp" alt=""></div>
@@ -30,7 +30,7 @@
 <div class="sofa"></div>
 <div class="aktion">
 <button id="createLobby">Lobby erstellen</button>
-<a href="einzel.html">Allein testen</a>
+<div class="links"><a href="einzel.html">Allein testen</a><a href="#" id="zeigeListe" role="button">Bestenliste</a></div>
 </div>
 </div>
 </section>
@@ -109,15 +109,22 @@
 <section id="end" class="hero hidden">
 <div class="szene raum">
 <div class="schirm">
-<div class="endstand">
+<div class="endstand" data-ansicht="endstand">
 <h2>🏆 Quiz beendet</h2>
 <p id="winner"></p>
 <ol id="finalScores"></ol>
 </div>
+<div id="statistik" class="statistik hidden" data-ansicht="statistik"></div>
+<div id="bestenliste" class="bestenliste hidden" data-ansicht="bestenliste"></div>
 </div>
 <div id="endFiguren" class="figuren" aria-hidden="true"></div>
 <div class="sofa"></div>
 <ul id="endNamen" class="namen"></ul>
+<div id="endWahl" class="aktion wahl hidden">
+<button type="button" data-zeigt="endstand">Endstand</button>
+<button type="button" data-zeigt="statistik">Statistik</button>
+<button type="button" data-zeigt="bestenliste">Bestenliste</button>
+</div>
 </div>
 </section>
 </main>
@@ -129,6 +136,7 @@ import{STEP_S,sek,spieleClip,stoppeClip}from"./assets/clip.js";
 import{fehlertext}from"./assets/netz.js";
 import{PIXEL,pixelbild}from"./assets/pixelbild.js";
 import{LEVEL}from"./assets/schwierigkeit.js";
+import{baueStatistik,baueBestenliste}from"./assets/statistik.js";
 const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT");
 const $=id=>document.getElementById(id);
 let pixel=null,currentQ=null,questionNo=0,snippetTimer=null,stepping=false;
@@ -571,7 +579,50 @@ $("finalScores").replaceChildren(...(players||[]).map(p=>{const rank=1+players.f
 const couch=[...(players||[])].sort((a,b)=>a.joined_at<b.joined_at?-1:1).slice(0,PLAETZE.length);
 if(couch.length)setzeFiguren($("endFiguren"),$("endNamen"),couch,couch.length);
 couch.forEach((p,i)=>$("endFiguren").children[i].classList.toggle("sieger",p.score===players[0].score));
+zeigeAuswertung();
 }
+
+// ---------- Statistik und ewige Bestenliste ----------
+// Nach dem Endstand wechseln sich die drei Ansichten ab, bis jemand eine auswählt
+const ANSICHTEN=["endstand","statistik","bestenliste"];
+let wechsel=null,ausgewertet=false;
+function zeigeAnsicht(a){
+document.querySelectorAll("#end [data-ansicht]").forEach(n=>n.classList.toggle("hidden",n.dataset.ansicht!==a));
+document.querySelectorAll("#endWahl button").forEach(b=>{const an=b.dataset.zeigt===a;b.setAttribute("aria-pressed",an);b.classList.toggle("ghost",!an)});
+}
+async function zeigeAuswertung(){
+if(ausgewertet)return;
+ausgewertet=true;
+const[stat,liste]=await Promise.all([supabase.rpc("game_stats",{p_lobby_id:lobby.id}),supabase.rpc("leaderboard")]);
+if(stat.error||liste.error){
+// der Endstand steht auch ohne Auswertung; nur bei Funkloch lohnt ein neuer Versuch
+console.warn("Auswertung fehlt:",(stat.error||liste.error).message);
+ausgewertet=false;
+if(/fetch|network|load failed/i.test((stat.error||liste.error).message))setTimeout(zeigeAuswertung,3000);
+return;
+}
+$("statistik").replaceChildren(...baueStatistik(stat.data));
+$("bestenliste").replaceChildren(...baueBestenliste(liste.data,stat.data));
+zeigeAnsicht("endstand");show("endWahl");
+let i=0;clearInterval(wechsel);
+wechsel=setInterval(()=>zeigeAnsicht(ANSICHTEN[++i%ANSICHTEN.length]),12000);
+}
+$("endWahl").onclick=e=>{const a=e.target.dataset.zeigt;if(a){clearInterval(wechsel);zeigeAnsicht(a)}};
+// Auf dem Startbild lässt sich die Bestenliste auch ohne Spiel ansehen
+$("zeigeListe").onclick=async e=>{
+e.preventDefault();
+const offen=$("startListe").classList.contains("hidden");
+if(offen){
+try{
+await login();
+const{data,error}=await supabase.rpc("leaderboard");
+if(error)throw error;
+$("startListe").replaceChildren(...baueBestenliste(data));setStatus("");
+}catch(e){return setStatus("Fehler: "+fehlertext(e),"error")}
+}
+show("startListe",offen);document.querySelector("#start .titel").classList.toggle("hidden",offen);
+$("zeigeListe").textContent=offen?"Bestenliste schließen":"Bestenliste";
+};
 
 function subscribe(){
 supabase.channel("lobby-"+lobby.id).on("postgres_changes",{event:"*",schema:"public",table:"players",filter:`lobby_id=eq.${lobby.id}`},loadPlayers).subscribe();
