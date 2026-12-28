@@ -13,7 +13,7 @@
 <div class="shell">
 <header class="topbar">
 <div class="brand"><img src="assets/bilder/logo.webp" alt="Deutschrap-Quiz" width="1100" height="318"></div>
-<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><span class="version">v23</span></div>
+<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><span class="version">v24</span></div>
 </header>
 
 <main>
@@ -442,7 +442,7 @@ if(t<=0){clearInterval(nextTimer);nextQuestion()}
 async function renderReveal(){
 const{data:res,error}=await supabase.rpc("round_results",{p_round_id:round.id});
 if(error)setStatus("Fehler: "+error.message,"error");
-$("correctAnswer").replaceChildren(el("small",null,"Richtige Antwort"),document.createTextNode(res?.solution??"–"));
+$("correctAnswer").replaceChildren(el("small",null,"Richtige Antwort"),document.createTextNode(res?.solution??"–"),...(res?.info?[el("p","info",res.info)]:[]));
 const{data:players}=await supabase.from("players").select("id,display_name").eq("lobby_id",lobby.id).order("joined_at");
 const steps=round.step_count>1;
 $("answers").replaceChildren(...(players||[]).map(p=>{
@@ -451,7 +451,8 @@ const mine=(res?.answers||[]).filter(a=>a.player_id===p.id);
 const a=mine.find(x=>x.points>0)||mine.find(x=>x.is_correct)||mine[mine.length-1];
 const ok=a?.is_correct;
 const row=el(a?"button":"div","antwort "+(!a?"offen":ok?"richtig":"falsch")+(a?.overridden?" korrigiert":""));
-const was=!a?"keine Antwort":a.text+(steps?` · Stufe ${a.step}`:"");
+// beim ältesten Song reicht der Titel, der Künstler steht oben in der Lösung
+const was=!a?"keine Antwort":(res.info?a.text.split(" – ")[0]:a.text)+(steps?` · Stufe ${a.step}`:"");
 row.append(avatar(p.display_name),el("b",null,p.display_name),el("span","was",was),el("span","icon",!a?"–":ok?`+${a.points||0}`:"✗"));
 if(a){row.type="button";row.title=ok?"Als falsch werten":"Als richtig werten";row.onclick=()=>korrigiere(a.answer_id,!ok)}
 return row;
@@ -535,7 +536,7 @@ const v=localStorage.getItem(key);if(v&&radio(name,v))radio(name,v).checked=true
 document.querySelectorAll(`input[name=${name}]`).forEach(i=>i.addEventListener("change",()=>localStorage.setItem(key,i.value)));
 }
 // Fragen-Mix: Anzahl je Fragenart, begrenzt auf die vorhandenen Fragen
-const ARTEN=[["multiple_choice","Textfragen"],["image","Bilderrätsel"],["music","Song läuft"],["music_steps","Songraten"],["quote","Rapzitate"]];
+const ARTEN=[["multiple_choice","Textfragen"],["image","Bilderrätsel"],["music","Song läuft"],["music_steps","Songraten"],["quote","Rapzitate"],["song_facts","Songwissen"]];
 const MAX_FRAGEN=100;
 let mix={};
 try{mix=JSON.parse(localStorage.getItem("quiz_mix"))||{}}catch{}

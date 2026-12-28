@@ -267,6 +267,7 @@ $("resultText").textContent=!mine.length?"Keine Antwort abgegeben.":ok?`✓ Rich
 $("resultText").className=!mine.length?"":ok?"richtig":"falsch";
 $("result").className="card state "+(!mine.length?"":ok?"ok":"bad");
 $("solution").textContent="Richtige Antwort: "+(res.solution??"–");
+if(res.info){const i=document.createElement("p");i.className="info";i.textContent=res.info;$("solution").append(i)}
 hideAll();show("result");
 zeigeStand();
 }

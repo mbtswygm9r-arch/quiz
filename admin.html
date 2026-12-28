@@ -55,6 +55,7 @@
 <option value="music">Musik: Song läuft</option>
 <option value="music_steps">Songraten ab 0,5 s (0,5/2/8/15 s)</option>
 <option value="quote">Rapzitat: Wer rappt das?</option>
+<option value="song_facts">Songwissen</option>
 </select>
 </div>
 <div>
@@ -169,6 +170,13 @@
 <p id="zitatMeldung"></p>
 </details>
 
+<section class="card" id="songwissen">
+<h2>Songwissen</h2>
+<p>Macht aus deinen Songdaten Fragen zu Jahr, Album, ältestem Song und Gästen. Nach Änderungen an den Songdaten hier abgleichen. Von dir gelöschte Fragen kommen nicht wieder.</p>
+<div class="actions"><button type="button" id="wissenBauen">Fragen erzeugen</button></div>
+<p id="wissenMeldung"></p>
+</section>
+
 <section class="card">
 <h2>Fragen</h2>
 <input id="listeSuche" type="search" placeholder="Fragen durchsuchen (Text, Antwort, Künstler, Schwierigkeit)" aria-label="Fragen durchsuchen" class="hidden">
@@ -187,7 +195,7 @@ import{songname}from"./assets/songsuche.js";
 const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT",{auth:{storageKey:"quiz-admin-auth"}});
 const $=id=>document.getElementById(id);
 let bearbeiteId=null,fragen=[];
-const TYP_NAME={multiple_choice:"Textfrage",image:"Bilderrätsel",music:"Musik",music_steps:"Songraten ab 0,5 s",quote:"Rapzitat"};
+const TYP_NAME={multiple_choice:"Textfrage",image:"Bilderrätsel",music:"Musik",music_steps:"Songraten ab 0,5 s",quote:"Rapzitat",song_facts:"Songwissen"};
 
 LEVEL.forEach((name,i)=>$("difficulty").add(new Option(name,i+1)));
 
@@ -257,6 +265,7 @@ async function ladeFragen(){
 const{data,error}=await supabase.rpc("admin_questions");
 if(error)return meldung("Fehler: "+error.message,"error");
 fragen=data||[];
+$("wissenBauen").textContent=fragen.some(f=>f.quiz_type==="song_facts")?"Fragen abgleichen":"Fragen erzeugen";
 zeigeListe();ladeMeldungen();
 }
 
@@ -494,6 +503,20 @@ $("zitatListe").value=fehler.join("\n");
 m.textContent=`${zeilen.length-fehler.length} gespeichert.`+(fehler.length?` ${fehler.length} nicht gespeichert, sie stehen noch oben (zuletzt: ${letzter}).`:"");
 m.className=fehler.length?"error":"success";
 $("zitateSpeichern").disabled=false;ladeFragen();
+};
+
+// --- Songwissen: nur Zahlen anzeigen, damit nichts verraten wird ---
+const WISSEN={year:"Jahr",album:"Album",oldest:"ältester Song",guest:"Gast"};
+$("wissenBauen").onclick=async()=>{
+const b=$("wissenBauen"),m=$("wissenMeldung");
+b.disabled=true;m.className="";m.textContent="Einen Moment …";
+const{data,error}=await supabase.rpc("admin_build_song_facts");
+b.disabled=false;
+m.className=error?"error":"success";
+if(error){m.textContent="Fehler: "+error.message;return}
+const arten=Object.entries(WISSEN).map(([k,name])=>`${name} ${data.arten[k]||0}`).join(", ");
+m.textContent=`${data.neu} neu, ${data.geaendert} geändert, ${data.entfernt} entfernt. Jetzt im Quiz: ${arten}.`;
+ladeFragen();
 };
 
 $("abbrechen").onclick=formularLeeren;
