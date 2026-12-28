@@ -195,7 +195,7 @@ body.tv::before{display:none}
 .tv .namen .neu{animation:pop .4s .45s cubic-bezier(.2,1.4,.4,1) backwards}
 .tv [data-schritt=einstellungen] .namen,.tv [data-schritt=einstellungen] .aktion{visibility:hidden}
 @keyframes hinsetzen{from{transform:translateY(30%);opacity:0}}
-@keyframes hopser{30%{transform:translateY(-5%)}60%{transform:none}78%{transform:translateY(-1.5%)}}
+@keyframes hopser{30%{transform:translateY(-2.2%)}60%{transform:none}78%{transform:translateY(-.7%)}}
 /* Kleine Bildschirme (Handy, geteilte Ansicht): Einstellungen als normale Liste */
 @media (max-width:700px){
   .tv [data-schritt=einstellungen] .raum{position:static;width:auto;height:100%;aspect-ratio:auto;transform:none}
@@ -294,7 +294,7 @@ body.tv{display:flow-root}
 /* Statistik und ewige Bestenliste auf dem Fernseher */
 .tv .szene .wahl{gap:.8cqw}
 .tv .szene .wahl button{font-size:1.6cqw}
-.tv .szene .wahl button.ghost{background:none;border-color:transparent;box-shadow:none}
+.tv .szene .wahl button.ghost{background:none;color:var(--ink);border-color:transparent;box-shadow:none}
 .tv #start .links{display:flex;flex-direction:column;gap:.5cqw}
 .tv :is(.statistik,.bestenliste){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.7em}
 .tv :is(.statistik,.bestenliste) h2{font-size:1.9em;color:var(--gold);margin:0}
@@ -486,7 +486,7 @@ body.admin{font-size:16px}
 
 /* ---------- Animationen ---------- */
 @keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
-@keyframes slam{0%{transform:scale(1.25) rotate(-2deg);opacity:0}100%{transform:none;opacity:1}}
+@keyframes slam{0%{transform:scale(.85) rotate(-1.5deg);opacity:0}100%{transform:none;opacity:1}}
 @keyframes pulse{50%{transform:scale(1.08)}}
 @keyframes float{50%{transform:translateY(-10px) rotate(4deg)}}
 @keyframes eq{0%,100%{height:20%}50%{height:100%}}
