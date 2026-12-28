@@ -13,7 +13,7 @@
 <div class="shell">
 <header class="topbar">
 <div class="brand"><img src="assets/bilder/logo.webp" alt="Deutschrap-Quiz" width="1100" height="697"></div>
-<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><span class="version">v31</span></div>
+<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><span class="version">v33</span></div>
 </header>
 
 <main>
@@ -170,7 +170,7 @@ let zeit=null;
 // hier spielt der TV Ausschnitte über Web Audio, die sich wiederholen lassen
 const istClip=()=>istZeit()||(round?.step_count>1&&!istZitat());
 let letzteWiederholung=0;
-let lobby=null,round=null,shownRoundId=null,questionTimer=null,nextTimer=null,remaining=40,paused=false,revealing=false,advancing=false,controlChannel=null;
+let lobby=null,round=null,shownRoundId=null,questionTimer=null,nextTimer=null,remaining=40,paused=false,revealing=false,gezeigt=null,advancing=false,controlChannel=null;
 // Abstand Serveruhr - lokale Uhr in ms, geschätzt bei jeder frisch angelegten Runde
 let clockOffset=Number(localStorage.getItem("quiz_host_clock_offset")||0);
 
@@ -343,9 +343,10 @@ const figurVonName=new Map();
 const freieFiguren=()=>REIHENFOLGE.filter(f=>!Object.values(figuren).includes(f));
 function verteileFiguren(players){
 const ohne=[...players].sort((a,b)=>a.joined_at<b.joined_at?-1:1).filter(p=>!figuren[p.id]);
-for(const p of ohne){const f=freieFiguren()[0];if(f)figuren[p.id]=f}
+let neu=false;
+for(const p of ohne){const f=freieFiguren()[0];if(f){figuren[p.id]=f;neu=true}}
 for(const p of players)figurVonName.set(p.display_name,figuren[p.id]);
-if(ohne.length){merke();sendeFiguren()}
+if(neu){merke();sendeFiguren()}
 }
 function sendeFiguren(){sendControl("figuren",{figuren})}
 // Wunsch von einem Handy: gilt nur in der Lobby und nur, wenn die Figur noch frei ist
@@ -431,11 +432,10 @@ const chip=(p,state)=>{const li=el("li",state==="✓"?"done":null);if(round?.rev
 if(!round){$("playerStatus").replaceChildren(...players.map(p=>chip(p)));return}
 const steps=round.step_count>1;
 let answered,pr=null;
-if(steps){
-// fertig ist auch, wer in einer früheren Stufe richtig lag
+if(!istZeit()){
 ({data:pr}=await supabase.rpc("round_progress",{p_round_id:round.id}));
-if(pr&&pr.step!==round.step)return;
-answered=new Set(pr?.done_ids);
+if(!pr||pr.step!==round.step)return;
+answered=new Set(pr.done_ids);
 }else{
 const{data:answers}=await supabase.from("player_answers").select("player_id").eq("round_id",round.id);
 answered=new Set(answers?.map(a=>a.player_id));
@@ -445,13 +445,17 @@ else $("playerStatus").replaceChildren(...players.map(p=>chip(p,round.revealed_a
 // inzwischen läuft eine andere Frage oder Stufe: das Ergebnis gilt nicht mehr
 if(stand!==round.id+":"+round.step)return;
 $("revealButton").disabled=Boolean(round.revealed_at);
-if(!players.length||round.revealed_at||revealing||stepping)return;
+if(round.revealed_at)return zeigeAufgeloest();
+if(!players.length||revealing)return;
+// die erste richtige Antwort beendet die Frage, auch in der Pause (nicht im Modus Zeitleiste)
+if(pr?.correct>0)return reveal();
+if(stepping)return;
 if(steps){
 // in der Pause nicht zur nächsten Stufe springen, das passiert beim Weitermachen
 if(paused)return;
 // stufenweise: weiter, sobald alle getippt oder geskippt haben (oder schon richtig lagen)
-if(!pr||pr.done<pr.players)return;
-if(pr.correct>=pr.players||round.step>=round.step_count)await reveal();else await advanceStep();
+if(pr.done<pr.players)return;
+if(round.step>=round.step_count)await reveal();else await advanceStep();
 }else if(answered.size===players.length)await reveal();
 }
 
@@ -512,8 +516,9 @@ const{data:l}=await supabase.from("lobbies").select("*").eq("id",lobby.id).singl
 if(l?.status==="finished")showEnd();
 return;
 }
-if(r.id===shownRoundId){round={...round,...r};return}
-shownRoundId=r.id;round=r;revealing=false;paused=false;
+if(r.id===shownRoundId){round={...round,...r};return zeigeAufgeloest()}
+// gezeigt sperrt die Auflösung, bis die Frage fertig aufgebaut ist
+shownRoundId=gezeigt=r.id;round=r;revealing=false;paused=false;
 clearInterval(questionTimer);clearInterval(nextTimer);
 const{data:q,error}=await supabase.from("questions").select("*").eq("id",r.question_id).single();
 if(error){shownRoundId=null;return ladeSpaeter(error)}
@@ -534,7 +539,7 @@ $("revealButton").disabled=Boolean(r.revealed_at);
 show("lobby",false);show("quiz");
 setPauseUi(r.paused_remaining_s!=null);
 if(r.revealed_at){await renderReveal();if(!paused)startNextTimer()}
-else startQuestionTimer();
+else{gezeigt=null;startQuestionTimer()}
 loadPlayers();
 }
 
@@ -659,19 +664,21 @@ if(error)return setStatus("Fehler: "+fehlertext(error),"error");
 await renderReveal();loadPlayers();sendControl("rescored");
 }
 
+// Die Datenbank löst bei der ersten richtigen Antwort selbst auf, der Fernseher zieht nach
+function zeigeAufgeloest(){if(round?.revealed_at)reveal()}
 async function reveal(){
-if(!round||round.revealed_at||revealing)return;
+if(!round||revealing||gezeigt===round.id)return;
 revealing=true;clearInterval(questionTimer);$("revealButton").disabled=true;
 try{
 const{data,error}=await supabase.rpc("reveal_round",{p_round_id:round.id});
 if(error)throw error;
-round={...round,...data};
+round={...round,...data};gezeigt=round.id;
 sendControl("revealed");
 await renderReveal();
 loadPlayers();
 if(paused)setPauseUi(false);
 startNextTimer();
-}catch(e){setStatus("Fehler: "+fehlertext(e),"error");$("revealButton").disabled=false;nochmalVersuchen(()=>{if(!round.revealed_at&&!revealing)startQuestionTimer()})}
+}catch(e){setStatus("Fehler: "+fehlertext(e),"error");$("revealButton").disabled=false;nochmalVersuchen(()=>{if(round.revealed_at)reveal();else if(!revealing)startQuestionTimer()})}
 revealing=false;
 }
 
@@ -758,7 +765,7 @@ function subscribe(){
 supabase.channel("lobby-"+lobby.id).on("postgres_changes",{event:"*",schema:"public",table:"players",filter:`lobby_id=eq.${lobby.id}`},loadPlayers).subscribe();
 supabase.channel("rounds-"+lobby.id).on("postgres_changes",{event:"*",schema:"public",table:"rounds",filter:`lobby_id=eq.${lobby.id}`},p=>{
 // Updates der aktuellen Runde (Auflösung, Pause) nur übernehmen, nicht neu laden
-if(p.new?.id&&p.new.id===shownRoundId){round={...round,...p.new};return}
+if(p.new?.id&&p.new.id===shownRoundId){round={...round,...p.new};return zeigeAufgeloest()}
 if(p.new?.status==="active")loadQuestion();
 }).subscribe();
 supabase.channel("answers-"+lobby.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"player_answers"},p=>{if(p.new.round_id===round?.id)loadPlayers()}).subscribe();

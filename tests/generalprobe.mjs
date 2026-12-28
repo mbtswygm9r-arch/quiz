@@ -25,7 +25,9 @@ async function seite(label, width, height) {
   });
   const p = await c.newPage();
   p.label = label; p.offline = false; p.setDefaultTimeout(20000);
-  p.on('console', m => { if (m.type() === 'error' && !/Permissions policy/.test(m.text()) && !p.offline) ok(false, `${label} Konsole: ${ohneUrl(m.text())}`); });
+  // Wer knapp nach der ersten richtigen Antwort tippt, bekommt zu Recht eine Absage (Status 400)
+  const zuSpaet = m => /status of 400/.test(m.text()) && /\/rpc\/(submit_\w+|skip_step)$/.test(m.location().url);
+  p.on('console', m => { if (m.type() === 'error' && !zuSpaet(m) && !/Permissions policy/.test(m.text()) && !p.offline) ok(false, `${label} Konsole: ${ohneUrl(m.text())}`); });
   p.on('pageerror', e => ok(false, `${label} Seitenfehler: ${ohneUrl(e.message)}`));
   return p;
 }
@@ -125,7 +127,9 @@ async function quiz() {
       try {
         if (i === fehlt || p.offline || !await sichtbar(p, '#question')) return;
         await sleep(i * 400);
-        arten.push(await antworte(p, i, stufe));
+        // die erste richtige Antwort beendet die Frage für alle
+        if (!await sichtbar(p, '#question') || await sichtbar(tv, '#reveal')) return;
+        await Promise.race([antworte(p, i, stufe).then(a => arten.push(a)), p.locator('#result').waitFor()]);
         await Promise.race([p.locator('#waiting').waitFor(), p.locator('#result').waitFor()]);
       } catch (e) { if (!await sichtbar(tv, '#reveal')) ok(false, `${p.label} kann nicht antworten: ${ohneUrl(e.message.split('\n')[0])}`); }
     };
@@ -138,7 +142,7 @@ async function quiz() {
       await Promise.all(handys.map(tippe));
       if (fehlt >= 0 || handys[2].offline) {
         if (handys[2].offline) { await handys[2].context().setOffline(false); await sleep(1500); handys[2].offline = false; }
-        if (stufe === 1) await tv.click('#revealButton');
+        if (stufe === 1 && !await sichtbar(tv, '#reveal')) await tv.click('#revealButton', { timeout: 3000 }).catch(() => {});
       }
       const r = await tv.waitForFunction(v => !document.querySelector('#reveal').classList.contains('hidden') ? 'auf' : document.querySelector('#stepInfo').textContent !== v ? 'stufe' : null, vorher, { timeout: 60000 }).then(x => x.jsonValue(), () => 'hängt');
       if (r === 'hängt') { ok(false, 'TV hängt nach den Antworten'); await tv.click('#revealButton'); }
@@ -151,6 +155,7 @@ async function quiz() {
     await Promise.all(handys.map(p => p.locator('#result').waitFor().catch(() => ok(false, `${p.label} bekommt die Auflösung nicht`))));
     const zeilen = await tv.evaluate(() => [...document.querySelectorAll('#answers .antwort')].map(z => [z.querySelector('b').textContent, z.querySelector('.icon').textContent]));
     for (const [n, icon] of zeilen) { const x = icon.startsWith('+') ? Number(icon.slice(1)) : 0; punkte[n] += x; if (x) treffer[n] = (treffer[n] || 0) + 1; }
+    if (zeilen.filter(z => z[1].startsWith('+')).length > 1) ok(false, 'Mehr als eine Person bekommt Punkte');
     await Promise.all(handys.map(p => stand(p, new RegExp(`Du hast ${punkte[p.label]} Punkte`))));
     await breite(tv); for (const p of handys) await breite(p);
     log(`  [${frage} ${art}] ${stufe} Stufe(n), ${arten.join(' | ')} -> ${zeilen.map(z => z[1]).join(' ')} (Handys nach ${da} ms)`);

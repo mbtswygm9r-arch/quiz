@@ -151,7 +151,7 @@ body.tv::before{display:none}
 .tv .schirm .mix-zeile input{padding:.2em;border-width:.1em;border-radius:.4em}
 .tv #questionPool{font-size:.85em;margin:.4em 0}
 .tv #weiterZumCode{margin-top:auto;font-size:1.3em;padding:.5em 1em}
-.tv .schirm .beitritt{font-size:1.22em}
+.tv .schirm .beitritt{font-size:1.15em}
 .tv .beitritt{display:flex;align-items:center;justify-content:center;gap:2.2em}
 .tv #qr{flex:none;background:#fff;border-radius:.7em;padding:.8em;height:95%;aspect-ratio:1;border:.25em solid var(--ink);box-shadow:0 0 0 .25em var(--creme)}
 .tv #qr svg{display:block;width:100%;height:100%}
