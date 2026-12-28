@@ -60,6 +60,8 @@ try {
   await host.locator('label:has(input[name="spielerzahl"][value="2"])').click();
   check(await host.locator('#figuren .figur').count() === 2, 'Zwei Figuren auf der Couch');
   // Fragen-Mix: höchstens 5 Fragen, je nach Bestand mindestens 2, 40 s
+  check(!await host.locator('#mix').isVisible(), 'Fragen je Art liegen hinter „Weitere Einstellungen“');
+  await host.getByRole('button', { name: 'Weitere Einstellungen' }).click();
   await host.locator('#mix input').first().waitFor({ timeout: 20000 });
   for (const [art, n] of [['multiple_choice', 2], ['image', 1], ['music', 2], ['music_steps', 0], ['quote', 0], ['song_facts', 0]]) {
     const feld = host.locator(`#mix-${art}`);
@@ -67,6 +69,7 @@ try {
     await feld.fill(String(n));
     await feld.blur();
   }
+  await host.getByRole('button', { name: 'Zurück' }).click();
   await host.locator('label:has(input[name="timeLimit"][value="40"])').click();
   await host.getByRole('button', { name: 'Weiter zum QR-Code' }).click();
 
