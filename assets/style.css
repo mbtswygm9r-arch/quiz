@@ -399,3 +399,14 @@ textarea{resize:vertical;line-height:1.4}
 .levels input:disabled+span{opacity:.35;cursor:default}
 #levelInfo{color:var(--lv);border-color:var(--lv)}
 .tag[data-level]:not([data-level=""]){color:var(--lv);border-color:var(--lv)}
+
+/* Rapzitate */
+#questionText.zitat::before{content:"„"}
+#questionText.zitat::after{content:"“"}
+.tv #questionText.zitat{color:var(--gold)}
+.phone #zitatFrage{margin:4px 0 0}
+.admin .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:0 12px}
+@media (max-width:640px){.admin .grid3{grid-template-columns:1fr}}
+#zitatFrage{font-family:var(--display);text-transform:uppercase;color:var(--hot);letter-spacing:.04em;margin:0}
+.tv #zitatFrage{font-size:1.6em}
+.phone #nochmalButton.hidden+#skipButton{grid-column:1/-1}

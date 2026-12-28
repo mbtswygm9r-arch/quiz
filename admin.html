@@ -39,7 +39,7 @@
 </details>
 <section class="card">
 <h2 id="formTitle">Neue Frage</h2>
-<label for="frageText">Fragetext</label>
+<label for="frageText" id="frageLabel">Fragetext</label>
 <input id="frageText" placeholder="z. B. Welcher Song läuft gerade?">
 <div class="grid2">
 <div>
@@ -49,6 +49,7 @@
 <option value="image">Bilderrätsel</option>
 <option value="music">Musik: Song läuft</option>
 <option value="music_steps">Songraten ab 0,5 s (0,5/2/8/15 s)</option>
+<option value="quote">Rapzitat: Wer rappt das?</option>
 </select>
 </div>
 <div>
@@ -140,12 +141,28 @@
 <p class="klein">Groß-/Kleinschreibung, Umlaute (ä = ae), Satzzeichen und Leerzeichen spielen keine Rolle.</p>
 </div>
 
+<div id="zitatFelder" class="hidden">
+<label for="zitatSong">Song (optional, erscheint in der Auflösung)</label>
+<input id="zitatSong">
+<label>Drei falsche Rapper für die Stufen mit 4 und 2 Antworten</label>
+<div class="grid3"><input class="falsch-rapper" aria-label="Falscher Rapper 1"><input class="falsch-rapper" aria-label="Falscher Rapper 2"><input class="falsch-rapper" aria-label="Falscher Rapper 3"></div>
+<button type="button" id="rapperVorschlagen" class="ghost small">Vorschlagen</button>
+</div>
+
 <div class="actions">
 <button id="speichern">Speichern</button>
 <button id="abbrechen" class="ghost hidden">Abbrechen</button>
 </div>
 <p id="meldung" style="margin-top:12px"></p>
 </section>
+
+<details class="card" id="zitatImport"><summary>Mehrere Rapzitate auf einmal eintragen</summary>
+<label for="zitatListe">Ein Zitat pro Zeile: Songzeile | Rapper | Song</label>
+<textarea id="zitatListe" rows="8" placeholder="Songzeile | Rapper | Song"></textarea>
+<p class="klein">Den Song kannst du weglassen. Weitere Schreibweisen des Rappers trennst du mit „/“, z. B. „Kool Savas / Savas“. Die drei falschen Rapper werden aus deinen Songs gelost.</p>
+<div class="actions"><button type="button" id="zitateSpeichern">Zitate speichern</button></div>
+<p id="zitatMeldung"></p>
+</details>
 
 <section class="card">
 <h2>Fragen</h2>
@@ -165,7 +182,7 @@ import{songname}from"./assets/songsuche.js";
 const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT",{auth:{storageKey:"quiz-admin-auth"}});
 const $=id=>document.getElementById(id);
 let bearbeiteId=null,fragen=[];
-const TYP_NAME={multiple_choice:"Textfrage",image:"Bilderrätsel",music:"Musik",music_steps:"Songraten ab 0,5 s"};
+const TYP_NAME={multiple_choice:"Textfrage",image:"Bilderrätsel",music:"Musik",music_steps:"Songraten ab 0,5 s",quote:"Rapzitat"};
 
 LEVEL.forEach((name,i)=>$("difficulty").add(new Option(name,i+1)));
 
@@ -174,11 +191,14 @@ function show(id,on=true){$(id).classList.toggle("hidden",!on)}
 function felderAnpassen(){
 const stufen=$("quizType").value==="music_steps";
 if(stufen){$("answerMode").value="text";$("mediaType").value="apple"}
-$("answerMode").disabled=stufen;$("mediaType").disabled=stufen;
+const zitat=$("quizType").value==="quote";
+if(zitat)$("answerMode").value="text";
+$("answerMode").disabled=stufen||zitat;show("zitatFelder",zitat);
+$("frageLabel").textContent=zitat?"Songzeile (ohne Anführungszeichen)":"Fragetext";$("mediaType").disabled=stufen;
 for(const id of["artistFeld","stufenProbe","stufenHinweis"])show(id,stufen);
 show("probehoeren",!stufen);
-$("antwortenLabel").textContent=stufen?"Songtitel (weitere Schreibweisen je Zeile)":"Richtige Antworten (eine pro Zeile, z. B. „Bushido“ und „Sonny Black“)";
-$("richtigeAntworten").placeholder=stufen?"Mein Block":"Bushido\nSonny Black";
+$("antwortenLabel").textContent=stufen?"Songtitel (weitere Schreibweisen je Zeile)":zitat?"Rapper (weitere Schreibweisen je Zeile)":"Richtige Antworten (eine pro Zeile, z. B. „Bushido“ und „Sonny Black“)";
+$("richtigeAntworten").placeholder=stufen?"Mein Block":zitat?"Kool Savas\nSavas":"Bushido\nSonny Black";
 const typ=$("quizType").value,modus=$("answerMode").value;
 show("bildFelder",typ==="image");
 show("musicFelder",typ==="music"||typ==="music_steps");
@@ -242,7 +262,7 @@ const liste=$("liste");liste.replaceChildren();
 $("listeSuche").classList.toggle("hidden",!fragen.length);$("listeStand").textContent="";
 if(!fragen.length){liste.appendChild(el("p",null,"Noch keine Fragen."));return}
 const worte=$("listeSuche").value.toLowerCase().split(/\s+/).filter(Boolean);
-const passend=worte.length?fragen.filter(f=>{const t=[f.display_text,f.artist,LEVEL[f.difficulty-1],...(f.answers||[]),...(f.options||[]).map(o=>o.option_text)].join(" ").toLowerCase();return worte.every(w=>t.includes(w))}):fragen;
+const passend=worte.length?fragen.filter(f=>{const t=[f.display_text,f.artist,f.song_title,LEVEL[f.difficulty-1],...(f.answers||[]),...(f.options||[]).map(o=>o.option_text)].join(" ").toLowerCase();return worte.every(w=>t.includes(w))}):fragen;
 $("listeStand").textContent=worte.length?`${passend.length} von ${fragen.length} Fragen`:`${fragen.length} Fragen`;
 for(const f of passend.slice(0,sichtbar)){
 const box=el("div","frage");
@@ -254,7 +274,7 @@ if(f.quiz_type==="image"&&!f.image_url&&!f.media_url)box.appendChild(el("span","
 box.appendChild(el("span","tag",f.answer_mode==="text"?"Freitext":"Multiple Choice"));
 if(f.quiz_type==="music_steps"){const l=el("span","tag",LEVEL[f.difficulty-1]??"ohne Schwierigkeit");l.dataset.level=f.difficulty??"";box.appendChild(l)}
 const opts=el("div","optionen");
-if(f.answer_mode==="text")(f.answers.length?f.answers.map(a=>f.artist?`${a} – ${f.artist}`:a):["(keine richtige Antwort hinterlegt)"]).forEach(t=>opts.appendChild(el("div","klein korrekt","✓ "+t)));
+if(f.answer_mode==="text")(f.answers.length?f.answers.map(a=>f.artist||f.song_title?`${a} – ${f.artist||f.song_title}`:a):["(keine richtige Antwort hinterlegt)"]).forEach(t=>opts.appendChild(el("div","klein korrekt","✓ "+t)));
 else f.options.forEach(o=>opts.appendChild(el("div","klein"+(o.is_correct?" korrekt":""),`${o.is_correct?"✓":"•"} ${o.option_text}`)));
 box.appendChild(opts);
 const b1=el("button","ghost small","Bearbeiten");b1.onclick=()=>bearbeite(f.id);
@@ -268,9 +288,9 @@ $("listeSuche").oninput=()=>{sichtbar=SCHRITT;zeigeListe()};
 
 function formularLeeren(){
 bearbeiteId=null;$("formTitle").textContent="Neue Frage";
-for(const id of["artist","difficulty","frageText","mediaUrl","imageUrl","mediaDuration","richtigeAntworten","testAntwort","itunesSuche"])$(id).value="";
+for(const id of["zitatSong","artist","difficulty","frageText","mediaUrl","imageUrl","mediaDuration","richtigeAntworten","testAntwort","itunesSuche"])$(id).value="";
 $("mediaStart").value="0";$("toleranz").value="";$("bildDatei").value="";$("testErgebnis").textContent="";
-[...document.querySelectorAll(".option")].forEach(i=>i.value="");
+[...document.querySelectorAll(".option,.falsch-rapper")].forEach(i=>i.value="");
 document.querySelector('input[name=richtig][value="0"]').checked=true;
 $("itunesTreffer").replaceChildren();$("probePlayer").replaceChildren();bildVorschau();
 $("abbrechen").classList.add("hidden");felderAnpassen();
@@ -290,6 +310,8 @@ $("mediaStart").value=f.media_start_s??0;
 $("mediaDuration").value=f.media_duration_s??"";
 $("toleranz").value=f.typo_tolerance??"";
 $("richtigeAntworten").value=(f.answers||[]).join("\n");$("artist").value=f.artist||"";$("difficulty").value=f.difficulty??"";
+$("zitatSong").value=f.song_title||"";
+if(f.quiz_type==="quote")f.options.filter(o=>!o.is_correct).forEach((o,i)=>{const n=document.querySelectorAll(".falsch-rapper")[i];if(n)n.value=o.option_text});
 const inputs=[...document.querySelectorAll(".option")];
 f.options.forEach((o,i)=>{if(inputs[i])inputs[i].value=o.option_text});
 const richtig=f.options.findIndex(o=>o.is_correct);
@@ -399,6 +421,51 @@ $("testErgebnis").textContent=error?"Fehler: "+error.message:data?"✓ würde al
 $("testErgebnis").className="klein "+(error||!data?"error":"success");
 };
 
+// --- Rapzitate ---
+const klein=t=>t.trim().toLowerCase();
+// Rapper aus den Songs und Zitaten im Bestand, ohne Feature-Kombinationen
+function rapperListe(){
+const namen=new Map();
+for(const f of fragen)for(const n of[f.artist,...(f.quiz_type==="quote"?f.options.map(o=>o.option_text):[])])
+if(n&&!/[,&]|\bfeat|\bund\b| x /i.test(n)&&!namen.has(klein(n)))namen.set(klein(n),n.trim());
+return[...namen.values()];
+}
+function loseFalsche(richtig){
+const tabu=richtig.map(klein);
+const pool=rapperListe().filter(n=>!tabu.some(t=>klein(n).includes(t)||t.includes(klein(n))));
+for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
+return pool.slice(0,3);
+}
+function speichereZitat(id,zeile,rapper,song,falsche,toleranz=null){
+return supabase.rpc("admin_save_quote",{p_id:id,p_line:zeile,p_artists:rapper,p_wrong:falsche,p_song:song||null,p_tolerance:toleranz});
+}
+$("rapperVorschlagen").onclick=()=>{
+const richtig=$("richtigeAntworten").value.split("\n").map(t=>t.trim()).filter(Boolean);
+if(!richtig.length)return meldung("Trag zuerst den richtigen Rapper ein.","error");
+const neu=loseFalsche(richtig);
+if(neu.length<3)return meldung("Zu wenige Rapper im Bestand. Bitte von Hand eintragen.","error");
+document.querySelectorAll(".falsch-rapper").forEach((n,i)=>n.value=neu[i]);
+};
+$("zitateSpeichern").onclick=async()=>{
+const zeilen=$("zitatListe").value.split("\n").map(t=>t.trim()).filter(Boolean),m=$("zitatMeldung");
+if(!zeilen.length)return;
+$("zitateSpeichern").disabled=true;m.className="";
+const fehler=[];let letzter="";
+for(const[i,z]of zeilen.entries()){
+m.textContent=`Speichere ${i+1} von ${zeilen.length} …`;
+const[zeile="",wer="",song=""]=z.split("|").map(t=>t.trim());
+const rapper=wer.split("/").map(t=>t.trim()).filter(Boolean);
+const falsche=loseFalsche(rapper);
+const{error}=!zeile||!rapper.length?{error:{message:"Songzeile oder Rapper fehlt"}}:falsche.length<3?{error:{message:"zu wenige Rapper im Bestand"}}:await speichereZitat(null,zeile,rapper,song,falsche);
+if(error){fehler.push(z);letzter=error.message}
+}
+// nicht gespeicherte Zeilen bleiben zum Korrigieren stehen
+$("zitatListe").value=fehler.join("\n");
+m.textContent=`${zeilen.length-fehler.length} gespeichert.`+(fehler.length?` ${fehler.length} nicht gespeichert, sie stehen noch oben (zuletzt: ${letzter}).`:"");
+m.className=fehler.length?"error":"success";
+$("zitateSpeichern").disabled=false;ladeFragen();
+};
+
 $("abbrechen").onclick=formularLeeren;
 
 $("speichern").onclick=async()=>{
@@ -415,6 +482,11 @@ if(musik&&!$("mediaUrl").value.trim())return meldung("Bitte eine Musik-Quelle an
 if(typ==="music_steps"&&/youtu\.?be/i.test($("mediaUrl").value))return meldung("Songraten ab 0,5 s geht nur mit iTunes-Vorschauen, YouTube startet dafür zu ungenau.","error");
 if(typ==="music_steps"&&Number($("mediaStart").value)>14)return meldung("Start höchstens bei 14 s, sonst passt die 15-Sekunden-Stufe nicht mehr in die Vorschau.","error");
 if(typ==="image"&&!$("imageUrl").value.trim())return meldung("Bitte ein Bild hochladen oder eine Bild-URL angeben.","error");
+if(typ==="quote"){
+const{error}=await speichereZitat(bearbeiteId,text,antworten,$("zitatSong").value,[...document.querySelectorAll(".falsch-rapper")].map(i=>i.value),$("toleranz").value===""?null:Number($("toleranz").value));
+if(error)return meldung("Fehler: "+error.message,"error");
+meldung(bearbeiteId?"Zitat aktualisiert.":"Zitat angelegt.","success");formularLeeren();return ladeFragen();
+}
 const dauer=$("mediaDuration").value.trim();
 const daten={
 display_text:text,quiz_type:typ,answer_mode:modus,
