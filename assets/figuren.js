@@ -5,7 +5,9 @@ export const FIGUREN={a:"Mic",b:"Kette",c:"Zeit",d:"Ohr",e:"Baggy",f:"Vinyl",g:"
 export const REIHENFOLGE=["a","b","i","j","c","d","e","f","g","h"];
 export const bild=(figur,seite)=>`assets/bilder/figur-${figur}-${seite}.webp`;
 // Beide Ansichten vorab laden und dekodieren, damit beim Umdrehen und Auswählen nichts flackert
-export const ladeVor=()=>REIHENFOLGE.flatMap(f=>["hinten","vorn",...POSEN[f]??[]].map(seite=>{const b=new Image();b.src=bild(f,seite);b.decode().catch(()=>{});return b}));
+export const ladeVor=()=>REIHENFOLGE.flatMap(f=>[...["hinten","vorn"].map(seite=>{const b=new Image();b.src=bild(f,seite);b.decode().catch(()=>{});return b}),
+// Posen nur laden: alle auf einmal zu dekodieren wäre für schwache Fernseher zu viel
+...Object.keys(POSEN[f]??{}).map(pose=>{const b=new Image();b.src=bild(f,pose);return b})]);
 
 // ---------- Bewegte Figuren auf dem Fernseher ----------
 // Aufbau: .figur > .wippe > .seite.hinten und .seite.vorn. Die Klasse "da" dreht die Figur zu uns um,
@@ -26,9 +28,10 @@ f.style.setProperty("--versatz",`-${Math.round(performance.now()%TAKT)}ms`);
 return f;
 }
 function setzePose(f,pose){
-const id=f.dataset.figur,hat=pose&&POSEN[id]?.includes(pose);
+const id=f.dataset.figur,oben=POSEN[id]?.[pose],hat=oben!==undefined;
+f.style.setProperty("--oben",oben??1);
 if(pose)f.dataset.pose=pose;else delete f.dataset.pose;
-f.classList.toggle("posenbild",!!hat);
+f.classList.toggle("posenbild",hat);
 f.querySelectorAll(".vorn img").forEach(b=>b.src=bild(id,hat?pose:"vorn"));
 }
 // Umdrehen und die Pose zeigen; mit kurz=true danach wieder zum Fernseher drehen
@@ -39,7 +42,7 @@ if(kurz)f.heim=setTimeout(()=>dreheWeg(f),POSE_MS);
 export function dreheWeg(f){clearTimeout(f.heim);f.classList.remove("da")}
 // Beitreten: umdrehen und sitzen bleiben, mit Posenbild erst die coole Pose
 export function begruesse(f){
-const cool=POSEN[f.dataset.figur]?.includes("cool");
+const cool=POSEN[f.dataset.figur]?.cool!==undefined;
 posiere(f,cool?"cool":null);
 if(cool)f.heim=setTimeout(()=>{setzePose(f,null);f.querySelector(".vorn").animate([{transform:"scale(1.05,.86)"},{transform:"scale(.98,1.02)",offset:.5},{transform:"none"}],{duration:380,easing:"ease-out"})},POSE_MS);
 }
