@@ -1,0 +1,29 @@
+name: Tägliche Wache
+
+# Zweimal täglich Seite, Datenbank und eine Stichprobe der Medien prüfen. Die Abfragen halten nebenbei
+# das kostenlose Supabase-Projekt wach: Es wird pausiert, wenn eine Woche lang kaum jemand zugreift.
+on:
+  schedule:
+    - cron: '23 6,15 * * *'
+  workflow_dispatch:
+    inputs:
+      anzahl:
+        description: 'Wie viele Medien prüfen (leer = alle)'
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  wache:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Prüfen
+        env:
+          ANZAHL: ${{ github.event_name == 'schedule' && '150' || inputs.anzahl }}
+        run: node tests/medien.mjs "$ANZAHL"
