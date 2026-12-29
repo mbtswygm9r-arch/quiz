@@ -12,6 +12,14 @@ import {
   wartAufFrageNr,
 } from "../helfer.mjs";
 const N = Number(process.argv[2]);
+const FRIST_MS = 30_000;
+
+async function leseArt(handy) {
+  const stufe = (await handy.innerText("#qPill")).toLowerCase();
+  if (/frei|4 antw|2 antw/.test(stufe)) return "zitat";
+  if (/stufe/.test(stufe)) return "song";
+  return (await handy.locator("#textForm").isVisible()) ? "text" : "wahl";
+}
 
 szenario(async ({ mk }) => {
   const tv = await mk({ width: 1280, height: 720 }, "tv");
@@ -25,55 +33,18 @@ szenario(async ({ mk }) => {
   const arten = {};
   for (let q = 1; q <= T; q++) {
     await wartAufFrageNr(tv, q);
-    let runde = 0;
-    while (!(await tv.locator("#reveal").isVisible()) && runde < 5) {
-      runde++;
+    // Handys hängen dem Fernseher etwas nach: erst antworten, wenn keines mehr das alte Ergebnis zeigt
+    for (const p of ps) await wartAufFrage(p);
+    const ende = Date.now() + FRIST_MS;
+    for (let versuch = 1; !(await tv.locator("#reveal").isVisible()) && Date.now() < ende; versuch++) {
       for (const [i, p] of ps.entries()) {
-        const st = await Promise.race([
-          wartAufFrage(p).then(() => "f"),
-          wartAufErgebnis(p).then(() => "e"),
-          p
-            .waitForFunction(
-              () =>
-                document.querySelector("#waitingTitle").textContent === "Erraten!" &&
-                !document.querySelector("#waiting").classList.contains("hidden"),
-            )
-            .then(() => "w"),
-        ]);
-        if (st === "f") {
-          const s = (await p.innerText("#qPill")).toLowerCase();
-          arten[
-            /frei|4 antw|2 antw/.test(s)
-              ? "zitat"
-              : /stufe/.test(s)
-                ? "song"
-                : (await p.locator("#textForm").isVisible())
-                  ? "text"
-                  : "wahl"
-          ] = 1;
-          const t0 = Date.now();
-          const vor = process.env.V && (await p.innerText("body")).replace(/\s+/g, " ").slice(0, 200);
-          await Promise.race([
-            antworte(p, (i + q + runde) % 4 === 0).catch(async (e) => {
-              if (process.env.V)
-                console.log(
-                  "nicht getippt",
-                  q,
-                  runde,
-                  i,
-                  e.message.replace(/\s+/g, " ").slice(0, 300),
-                  "##",
-                  vor,
-                  "##",
-                  (await p.innerText("body")).replace(/\s+/g, " ").slice(0, 200),
-                );
-            }),
-            wartAufErgebnis(p).catch(() => {}),
-          ]);
-          if (process.env.V) console.log(q, runde, i, Date.now() - t0);
-        }
+        // hat schon geantwortet oder die Auflösung ist da
+        if (!(await p.locator("#question").isVisible())) continue;
+        arten[await leseArt(p)] = 1;
+        // Kommt die Auflösung dazwischen, geht der Klick ins Leere. Kurze Frist, damit er nicht die nächste Frage trifft
+        await antworte(p, (i + q + versuch) % 4 === 0, 1000).catch(() => {});
       }
-      await tv.waitForTimeout(600);
+      await tv.waitForTimeout(300);
     }
     await wartAufAufloesung(tv);
     for (const p of ps) await wartAufErgebnis(p);

@@ -133,10 +133,10 @@ export const wartAufFrageNr = (tv, nr) =>
 // Antwortet richtig oder falsch, je nach Frage frei getippt oder per Auswahl (Lösungen aus daten/spieldaten.sql)
 export async function antworte(handy, richtig, ms = 8000) {
   if (await handy.locator("#textForm").isVisible()) {
-    const gesucht = await handy.getAttribute("#textAnswer", "placeholder");
+    const gesucht = await handy.getAttribute("#textAnswer", "placeholder", { timeout: ms });
     const loesung = /Song/.test(gesucht) ? "Mein Block" : /Rapper/.test(gesucht) ? "Kool Savas" : "Bushido";
-    await handy.fill("#textAnswer", richtig ? loesung : "ganz falsch");
-    await handy.click("#textSubmit");
+    await handy.fill("#textAnswer", richtig ? loesung : "ganz falsch", { timeout: ms });
+    await handy.click("#textSubmit", { timeout: ms });
     return;
   }
   const knoepfe = handy.locator("#options button");
