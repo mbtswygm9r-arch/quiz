@@ -9,6 +9,12 @@ box=document.createElement("div");box.id="startHinweis";box.setAttribute("role",
 box.style.cssText="position:fixed;left:0;right:0;top:0;z-index:99;padding:18px 20px;background:#fcebd3;color:#0d0a08;border-bottom:4px solid #0d0a08;font:600 18px/1.35 system-ui,sans-serif;text-align:center";
 var b=document.createElement("b"),p=document.createElement("div");
 b.textContent=titel;b.style.fontSize="22px";p.textContent=text;box.appendChild(b);box.appendChild(p);
+if(tv){
+// Fernseher legen Adressleiste und Tastatur über die Seite, oben und unten wäre der Hinweis verdeckt
+box.style.bottom="0";box.style.paddingTop="22vh";box.style.fontSize="28px";b.style.fontSize="38px";
+var v=document.createElement("div"),n=/(?:Chrome|Version|Firefox)\/(\d+)/.exec(navigator.userAgent),w=/Web0S|webOS|Tizen[^;)]*/i.exec(navigator.userAgent);
+v.textContent="Browser: "+(w?w[0]+", ":"")+(n?n[0].replace("/"," "):navigator.userAgent.slice(-60));v.style.cssText="margin-top:24px;font-weight:400";box.appendChild(v);
+}
 if(knopf){var k=document.createElement("button");k.textContent=knopf;k.style.cssText="margin-top:12px;width:auto";k.onclick=function(){location.reload()};box.appendChild(k)}
 document.body.appendChild(box);
 }
