@@ -44,12 +44,12 @@
 </div>
   <script type="module">
     import { createClient } from "./assets/vendor/supabase.js";
-    import { fehlertext } from "./assets/netz.js";
+    import { fehlertext, fetchMitFrist } from "./assets/netz.js";
     import { bleibWach } from "./assets/geraet.js";
     import { figurenwahl } from "./assets/figuren.js";
     const SUPABASE_URL = "https://deqgoakcxiijhcujzems.supabase.co";
     const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT";
-    const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+    const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { global: { fetch: fetchMitFrist } });
     const nameInput = document.getElementById("nameInput");
     const nameButton = document.getElementById("nameButton");
     const nameStatus = document.getElementById("nameStatus");

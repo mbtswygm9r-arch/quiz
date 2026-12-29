@@ -14,7 +14,7 @@
 <div class="shell">
 <header class="topbar">
 <div class="brand"><img src="assets/bilder/logo.webp" alt="Deutschrap-Quiz" width="1100" height="697"></div>
-<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><button id="vollbild" type="button" class="hidden">⛶ Vollbild</button><span class="version">v38</span></div>
+<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><button id="vollbild" type="button" class="hidden">⛶ Vollbild</button><span class="version">v39</span></div>
 </header>
 
 <main>
@@ -158,13 +158,13 @@ import{createClient}from"./assets/vendor/supabase.js";
 import{STEP_S,sek,spieleClip,stoppeClip,haltTonBereit,spieleTestton}from"./assets/clip.js";
 import{bleibWach,vollbildKnopf,zeigerAusblenden}from"./assets/geraet.js";
 import{pruefeNetz}from"./assets/netzcheck.js";
-import{fehlertext,istNetzfehler}from"./assets/netz.js";
+import{fehlertext,istNetzfehler,fetchMitFrist}from"./assets/netz.js";
 import{PIXEL,pixelbild}from"./assets/pixelbild.js";
 import{LEVEL}from"./assets/schwierigkeit.js";
 import{jahre}from"./assets/zeitleiste.js";
 import{FIGUREN,REIHENFOLGE,bild,ladeVor,baueFigur,posiere,dreheWeg,begruesse}from"./assets/figuren.js";
 import{ARTEN as ART_NAME,baueStatistik,baueBestenliste}from"./assets/statistik.js";
-const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT");
+const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT",{global:{fetch:fetchMitFrist}});
 const $=id=>document.getElementById(id);
 bleibWach();haltTonBereit();vollbildKnopf($("vollbild"));zeigerAusblenden();
 let pixel=null,currentQ=null,questionNo=0,snippetTimer=null,stepping=false;
