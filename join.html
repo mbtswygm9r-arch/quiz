@@ -13,7 +13,7 @@
 <div class="shell">
   <header>
     <div class="brand"><img src="assets/bilder/logo.webp" alt="Deutschrap-Quiz" width="1100" height="697"></div>
-    <span class="version">v5.9</span>
+    <span class="version">v5.10</span>
   </header>
   <main>
   <div id="nameBox" class="card">
@@ -22,6 +22,7 @@
     <input id="nameInput" type="text" placeholder="Dein Name" maxlength="16" autocomplete="nickname" enterkeyhint="next" />
     <button id="nameButton" type="button">Weiter</button>
     <p id="nameStatus" class="status error"></p>
+    <button id="platzButton" type="button" class="ghost hidden">Das bin ich, Platz übernehmen</button>
   </div>
   <div id="joinBox" class="card" style="display:none;">
     <h1>Lobby-Code</h1>
@@ -52,6 +53,7 @@
     const nameInput = document.getElementById("nameInput");
     const nameButton = document.getElementById("nameButton");
     const nameStatus = document.getElementById("nameStatus");
+    const platzButton = document.getElementById("platzButton");
     const nameBox = document.getElementById("nameBox");
     const codeInput = document.getElementById("codeInput");
     const joinButton = document.getElementById("joinButton");
@@ -60,7 +62,7 @@
     const wartenBox = document.getElementById("wartenBox");
     const startButton = document.getElementById("startButton");
     const wartenStatus = document.getElementById("wartenStatus");
-    const VERSION = "v5.9";
+    const VERSION = "v5.10";
     console.log(`[INIT][${VERSION}] Join-Skript geladen`);
     let aktuelleLobbyId = null;
     let aktuellerLobbyCode = null;
@@ -98,7 +100,7 @@
       joinBox.style.display = "block";
       codeInput.focus();
     }
-    async function lobbyBeitreten() {
+    async function lobbyBeitreten(uebernehmen = false) {
       console.log(`[JOIN][${VERSION}] Beitreten gestartet`);
       const code = codeInput.value.toUpperCase().trim();
       if (!code) { joinStatus.textContent = "Bitte Code eingeben."; return; }
@@ -108,7 +110,7 @@
       joinStatus.textContent = "Trete Lobby bei …";
       try {
         await stelleAnonymenLoginSicher();
-        const { data, error } = await supabase.rpc("join_lobby", { p_code: code, p_display_name: name });
+        const { data, error } = await supabase.rpc("join_lobby", { p_code: code, p_display_name: name, ...(uebernehmen && { p_uebernehmen: true }) });
         if (error) throw error;
         zeigeWarteraum(data[0].lobby_id, code);
         return true;
@@ -117,8 +119,11 @@
         joinStatus.textContent = `Fehler: ${fehlertext(error)}`;
         joinButton.disabled = false;
         // Name schon vergeben: zurück zur Namenseingabe
-        if (/^Den Namen gibt es/.test(error.message)) {
-          nameStatus.textContent = error.message;
+        // Vielleicht ist es dieselbe Person mit anderem Handy oder Browser: dann darf sie ihren Platz übernehmen
+        const vergeben = /^Den Namen gibt es/.test(error.message);
+        if (vergeben || (uebernehmen && /p_uebernehmen/.test(error.message))) {
+          nameStatus.textContent = vergeben ? "Den Namen gibt es hier schon. Bist du das, mit einem anderen Handy oder Browser? Sonst nimm einen anderen Namen." : "Das geht gerade nicht. Nimm bitte einen anderen Namen.";
+          platzButton.classList.toggle("hidden", !vergeben);
           joinStatus.textContent = "";
           joinBox.style.display = "none";
           nameBox.style.display = "block";
@@ -200,9 +205,15 @@
       console.log(`[SUB][${VERSION}] Lobby-Status-Channel subscribed`);
     }
     nameButton.addEventListener("click", nameEingeben);
+    nameInput.addEventListener("input", () => { platzButton.classList.add("hidden"); nameStatus.textContent = ""; });
+    platzButton.addEventListener("click", async () => {
+      platzButton.classList.add("hidden");
+      localStorage.setItem("quiz_player_name", nameInput.value.trim());
+      if (!await lobbyBeitreten(true)) { nameBox.style.display = "none"; joinBox.style.display = "block"; }
+    });
     nameInput.addEventListener("keydown", e => { if (e.key === "Enter") nameEingeben(); });
     codeInput.addEventListener("keydown", e => { if (e.key === "Enter" && !joinButton.disabled) lobbyBeitreten(); });
-    joinButton.addEventListener("click", lobbyBeitreten);
+    joinButton.addEventListener("click", () => lobbyBeitreten());
     document.addEventListener("visibilitychange", pruefeStart);
     nameInput.value = localStorage.getItem("quiz_player_name") || "";
     nimmPlatzWiederEin();

@@ -122,6 +122,15 @@ async function quiz() {
     // Störungen
     const fehlt = frage === 2 ? 3 : -1;
     if (frage === 3) { await handys[1].reload(); await handys[1].locator('#question').waitFor(); ok(true, 'Handy neu geladen'); }
+    if (frage === 6) {
+      // Akku leer: Das Spiel geht auf einem anderen Handy mit demselben Platz weiter. Die Absage „Name vergeben“ gehört dazu
+      const code = new URL(tv.url()).searchParams.get('lobby'), neu = await seite(NAMEN[3], ...GROESSEN[0]);
+      await handys[3].context().close(); neu.offline = true;
+      await neu.goto(`${BASE}/join.html?lobby=${code}`);
+      await neu.fill('#nameInput', NAMEN[3]); await neu.click('#nameButton'); await neu.click('#platzButton');
+      await neu.locator('#question').waitFor(); neu.offline = false; handys[3] = neu;
+      ok(await tv.locator('#playerStatus li').count() === 4, 'Platz mit anderem Handy übernommen');
+    }
     if (frage === 4) { handys[2].offline = true; await handys[2].context().setOffline(true); }
     if (frage === 5) {
       await handys[0].click('#pauseButton');
