@@ -26,12 +26,11 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Install Playwright
         run: |
-          npm init -y
-          npm install @playwright/test
+          npm ci
           npx playwright install --with-deps chromium ${{ inputs.bunt && 'webkit firefox' || '' }}
 
       - name: Branch lokal ausliefern
