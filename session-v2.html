@@ -7,6 +7,7 @@
 <title>Deutschrap-Quiz</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/style.css">
+<script src="assets/start.js"></script>
 </head>
 <body class="phone">
 <div class="shell">
@@ -67,6 +68,7 @@
 import{createClient}from"./assets/vendor/supabase.js";
 import{STEP_S,sek}from"./assets/clip.js";
 import{fehlertext}from"./assets/netz.js";
+import{bleibWach}from"./assets/geraet.js";
 import{sucheSongs}from"./assets/songsuche.js";
 import{einsortieren,jahre,platzText}from"./assets/zeitleiste.js";
 import{meineStatistik}from"./assets/statistik.js";
@@ -421,10 +423,21 @@ const ich=data?.players.find(x=>x.player_id===p.id);
 if(ich)$("meineStatistik").replaceChildren(...meineStatistik(ich));
 }
 
+// Ohne Echtzeit (gesperrt im WLAN, Funkloch) zählt das Handy selbst herunter
+let letzteZeit=0;
+setInterval(()=>{
+if(Date.now()-letzteZeit<2500||paused||!round?.ends_at||round.revealed_at||$("question").classList.contains("hidden"))return;
+const gesamt=(Date.parse(round.ends_at)-Date.parse(round.started_at))/1000,rest=Math.ceil((Date.parse(round.ends_at)-Date.now())/1000);
+setCountdown(Math.max(0,Math.min(rest,Math.ceil(gesamt))));
+},1000);
 let nachladen=false;
 async function init(){
 // ohne Verbindung beim Öffnen weiter versuchen
-for(;;){try{await login();if(!await getLobby())return;break}catch(e){console.warn("Start fehlgeschlagen:",e.message);await new Promise(r=>setTimeout(r,3000))}}
+for(;;){try{await login();if(!await getLobby())return window.quizBereit?.();
+// Anderes Handy oder anderer Browser: hier sitzt noch niemand, also erst beitreten
+if(!await getPlayer())return location.replace("join.html"+location.search);
+break}catch(e){console.warn("Start fehlgeschlagen:",e.message);await new Promise(r=>setTimeout(r,3000))}}
+window.quizBereit?.();bleibWach();
 await load();
 setInterval(abgleich,4000);document.addEventListener("visibilitychange",abgleich);
 setInterval(sucheNeueRunde,4000);document.addEventListener("visibilitychange",sucheNeueRunde);
@@ -433,7 +446,7 @@ supabase.channel("lobby-"+lobbyId).on("postgres_changes",{event:"UPDATE",schema:
 controlChannel=supabase.channel("control-"+lobbyId);
 controlChannel.on("broadcast",{event:"control"},({payload})=>{
 if(payload.action==="time"){
-setCountdown(payload.remaining);
+letzteZeit=Date.now();setCountdown(payload.remaining);
 // Uhr läuft, aber keine Frage da: das Datenbank-Ereignis kam vor dem fertigen Abo
 if(!round&&!nachladen){nachladen=true;load().finally(()=>{nachladen=false})}
 }

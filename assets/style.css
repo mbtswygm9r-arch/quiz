@@ -742,3 +742,12 @@ textarea{resize:vertical;line-height:1.4}
   .phone .figurenwahl{grid-template-columns:repeat(10,minmax(0,1fr))}
 }
 .phone .stand,.phone .lead{text-wrap:balance}
+/* Technik auf dem Fernseher: Vollbild, Zeiger, Ton-Test, Ausfall von Song oder Bild */
+.tv.ohne-zeiger,.tv.ohne-zeiger *{cursor:none!important}
+.tv #vollbild{font-size:.85em;padding:.5em .9em;box-shadow:none;border-width:2px;pointer-events:auto}
+.tv .shell:has(#quiz:not(.hidden)) #vollbild{display:none}
+.tv .code-knoepfe{display:flex;gap:.6em}
+.tv .code-knoepfe button{font-size:.9em;padding:.4em .9em;white-space:nowrap}
+.tv #technik{margin:.6em 0 0;font-size:.85em;line-height:1.25;max-width:26em;min-height:2.5em;color:var(--muted)}
+.tv #technik.warnung{color:var(--gold);font-weight:800}
+.tv .ausfall{font-family:var(--display);font-size:1.8em;margin:0;color:var(--gold)}

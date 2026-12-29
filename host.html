@@ -7,13 +7,14 @@
 <title>Deutschrap-Quiz – TV</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/style.css">
+<script src="assets/start.js"></script>
 <script src="assets/qrcode.js"></script>
 </head>
 <body class="tv">
 <div class="shell">
 <header class="topbar">
 <div class="brand"><img src="assets/bilder/logo.webp" alt="Deutschrap-Quiz" width="1100" height="697"></div>
-<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><span class="version">v37</span></div>
+<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><button id="vollbild" type="button" class="hidden">⛶ Vollbild</button><span class="version">v38</span></div>
 </header>
 
 <main>
@@ -25,7 +26,7 @@
 <div class="sofa"></div>
 <div class="aktion">
 <button id="createLobby">Lobby erstellen</button>
-<div class="links"><a href="einzel.html">Allein testen</a><a href="#" id="zeigeListe" role="button">Bestenliste</a></div>
+<div class="links"><a href="#" id="fortsetzen" class="hidden">Letztes Spiel fortsetzen</a><a href="einzel.html">Allein testen</a><a href="#" id="zeigeListe" role="button">Bestenliste</a></div>
 </div>
 </div>
 </section>
@@ -83,7 +84,8 @@
 <h2 id="lobbyCode"></h2>
 <p id="dabei"></p>
 <p id="joinLink"></p>
-<button id="zuEinstellungen" class="ghost">← Einstellungen</button>
+<div class="code-knoepfe"><button id="zuEinstellungen" class="ghost">← Einstellungen</button><button id="tonTest" type="button" class="ghost">♫ Ton testen</button></div>
+<p id="technik" role="status"></p>
 </div>
 </div>
 </div>
@@ -153,8 +155,10 @@
 
 <script type="module">
 import{createClient}from"./assets/vendor/supabase.js";
-import{STEP_S,sek,spieleClip,stoppeClip}from"./assets/clip.js";
-import{fehlertext}from"./assets/netz.js";
+import{STEP_S,sek,spieleClip,stoppeClip,haltTonBereit,spieleTestton}from"./assets/clip.js";
+import{bleibWach,vollbildKnopf,zeigerAusblenden}from"./assets/geraet.js";
+import{pruefeNetz}from"./assets/netzcheck.js";
+import{fehlertext,istNetzfehler}from"./assets/netz.js";
 import{PIXEL,pixelbild}from"./assets/pixelbild.js";
 import{LEVEL}from"./assets/schwierigkeit.js";
 import{jahre}from"./assets/zeitleiste.js";
@@ -162,6 +166,7 @@ import{FIGUREN,REIHENFOLGE,bild,ladeVor,baueFigur,posiere,dreheWeg,begruesse}fro
 import{ARTEN as ART_NAME,baueStatistik,baueBestenliste}from"./assets/statistik.js";
 const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT");
 const $=id=>document.getElementById(id);
+bleibWach();haltTonBereit();vollbildKnopf($("vollbild"));zeigerAusblenden();
 let pixel=null,currentQ=null,questionNo=0,snippetTimer=null,stepping=false;
 // Songraten: Zeit je Stufe (wie step_time_s in der DB), Ausschnittlängen stehen in assets/clip.js
 const STEP_TIME_S=[20,22,28,35];
@@ -218,17 +223,18 @@ if(!url)return stopMedia();
 if(url.endsWith(PIXEL)){
 const p=pixel=pixelbild(url);p.el.className="q-image pixelbild";$("media").replaceChildren(p.el);
 if(round.revealed_at)p.aufdecken();else p.schaerfer(1-calcRemaining()/(lobby?.time_limit_s??40));
-return p.geladen.then(()=>{if(pixel===p)fehlerWeg()},e=>{if(pixel===p){setStatus("Fehler: "+e.message,"error");nochmalVersuchen(startMedia)}});
+return p.geladen.then(()=>{if(pixel===p){mediumDa();fehlerWeg()}},()=>{if(pixel===p)mediumFehlt("Bild")});
 }
 pixel=null;
-const img=el("img","q-image");img.src=url;img.alt="Bilderrätsel";$("media").replaceChildren(img);
+const img=el("img","q-image");img.src=url;img.alt="Bilderrätsel";img.onload=mediumDa;img.onerror=()=>{if(img.isConnected)mediumFehlt("Bild")};$("media").replaceChildren(img);
 }
 // Spielt den Song ab media_start_s; mit dur nur einen Ausschnitt von dur Sekunden
 function playSnippet(q,dur,hideControls){
 const m=$("media");clearTimeout(snippetTimer);m.replaceChildren();
 const start=Number(q.media_start_s||0);
 if(q.media_type==="apple"&&q.media_url){
-const a=document.createElement("audio");a.src=q.media_url;a.controls=!hideControls;a.preload="auto";
+const a=document.createElement("audio");a.src=q.media_url;
+a.addEventListener("error",()=>{if(a.isConnected)mediumFehlt("Song")},{once:true});a.addEventListener("playing",mediumDa,{once:true});a.controls=!hideControls;a.preload="auto";
 a.addEventListener("loadedmetadata",()=>{a.currentTime=start;a.play().catch(()=>setStatus("Autoplay blockiert: bitte ▶ drücken","error"))},{once:true});
 if(dur)a.addEventListener("playing",()=>{clearTimeout(snippetTimer);snippetTimer=setTimeout(()=>a.pause(),dur*1000)},{once:true});
 m.appendChild(a);
@@ -266,6 +272,7 @@ STEP_S.forEach((s,i)=>{const seg=el("div","seg"+(i<stufe?" frei":i===stufe?" jet
 box.append(text,bar);$("media").replaceChildren(box);
 try{
 if(!await spieleClip(q.media_url,Number(q.media_start_s||0),dur,vorlauf))return;
+mediumDa();
 if($("status").classList.contains("error"))setStatus("");
 text.textContent="♫ Hör genau hin";
 bar.children[stufe].style.setProperty("--dur",dur+"s");bar.children[stufe].classList.add("laeuft");
@@ -281,12 +288,36 @@ async function spieleSong(q,vorlauf){
 const box=el("div","clip"),eq=el("div","eq");eq.setAttribute("aria-hidden","true");for(let i=0;i<5;i++)eq.append(el("i"));
 box.append(el("div","clip-text","♫ Hör genau hin"),eq);$("media").replaceChildren(box);
 try{
-if(await spieleClip(q.media_url,Number(q.media_start_s||0),30,vorlauf))fehlerWeg();
+if(await spieleClip(q.media_url,Number(q.media_start_s||0),30,vorlauf)){mediumDa();fehlerWeg()}
 }catch(e){
 if(e.message==="blockiert")return setStatus("Bitte einmal „Song nochmal“ anklicken","error");
 console.warn("Web Audio nicht möglich, nutze Audio-Element:",e.message);
 playSnippet(q,null,true);
 }
+}
+// Song oder Bild lädt nicht: zweimal neu versuchen, dann weiter zur nächsten Frage. Fallen drei Fragen
+// hintereinander aus, liegt es am Netz: anhalten, statt das ganze Spiel durchzurauschen.
+let fehlversuche=0,fehlRunde=null,ausfaelle=0;
+function mediumDa(){fehlversuche=0;ausfaelle=0}
+async function mediumFehlt(was){
+if(!round||round.revealed_at||paused)return;
+if(fehlRunde!==round.id){fehlRunde=round.id;fehlversuche=0}
+const id=round.id,text=`${was==="Song"?"Der Song":"Das Bild"} lädt nicht`;
+fehlversuche++;
+setStatus(text+", neuer Versuch …","error");
+if(fehlversuche<3)return nochmalVersuchen(startMedia);
+// Antwortet auch die Datenbank nicht, ist die Verbindung ganz weg: dann weiter warten
+const{error}=await supabase.from("lobbies").select("id").eq("id",lobby.id).maybeSingle();
+if(round?.id!==id||round.revealed_at||paused)return;
+if(error)return nochmalVersuchen(startMedia);
+fehlversuche=0;
+if(++ausfaelle>=3){
+ausfaelle=0;await pauseGame(true);
+return setStatus(`${was==="Song"?"Songs":"Bilder"} kommen in diesem Netz nicht an. Nehmt den Hotspot eines Handys und drückt „Weiter“.`,"error");
+}
+clearInterval(questionTimer);
+fehlerWeg();$("media").replaceChildren(el("p","ausfall",`${text}. Gleich kommt die nächste Frage.`));
+setTimeout(()=>{if(round?.id===id&&!round.revealed_at&&!paused)nextQuestion()},3500);
 }
 function renderStepInfo(){
 $("replayButton").textContent=istZeit()?"▶ Song nochmal":"▶ Ausschnitt nochmal";
@@ -437,7 +468,7 @@ function raeumeAuf(){
 [questionTimer,nextTimer,wechsel].forEach(clearInterval);clearTimeout(versuch);stopMedia();supabase.removeAllChannels();
 round=currentQ=zeit=shownRoundId=gezeigt=controlChannel=null;questionNo=0;leistenBild="";
 paused=revealing=stepping=advancing=ausgewertet=spielerDa=bereit=false;
-mitspieler=[];figuren={};fertigeSpieler=new Set();figurVonName.clear();gezeigtePosen.clear();
+mitspieler=[];figuren={};fertigeSpieler=new Set();fehlRunde=null;fehlversuche=ausfaelle=0;figurVonName.clear();gezeigtePosen.clear();
 $("quiz").classList.remove("pausiert");$("pauseButton").textContent="Pause";
 $("figuren").replaceChildren();$("players").replaceChildren();show("reveal",false);show("endAnsichten",false);zeigeAnsicht("endstand");
 }
@@ -455,7 +486,17 @@ if(l.status==="waiting"){show("lobby");loadPlayers();setStatus("Lobby wiederherg
 if(l.status==="finished")return showEnd();
 await loadQuestion();
 setStatus("Quiz wiederhergestellt","success");
-}catch(e){setStatus("Fehler: "+fehlertext(e),"error")}
+}catch(e){setStatus("Fehler: "+fehlertext(e),"error");if(istNetzfehler(e))setTimeout(()=>restore(codeParam),3000)}
+}
+// Fenster aus Versehen geschlossen: Auf dem Startbild lässt sich das laufende Spiel wieder öffnen
+async function bieteFortsetzen(){
+let code;
+try{code=JSON.parse(localStorage.getItem("quiz_host_lobby"))?.code}catch(e){}
+const{data:{session}}=await supabase.auth.getSession();
+if(!code||!session)return;
+const{data:l}=await supabase.from("lobbies").select("status,host_user_id,created_at").eq("code",code).maybeSingle();
+if(l?.status!=="running"||l.host_user_id!==session.user.id||Date.now()-Date.parse(l.created_at)>12*3600e3)return;
+$("fortsetzen").href="?lobby="+encodeURIComponent(code);show("fortsetzen");
 }
 
 let spielerDa=false;
@@ -662,7 +703,7 @@ const{data,error}=await supabase.rpc("resume_round",{p_round_id:round.id});
 if(error)return setStatus("Fehler: "+fehlertext(error),"error");
 round={...round,...data};
 if(before!=null&&data.ends_at)learnOffset(new Date(Date.parse(data.ends_at)-before*1000).toISOString());
-setPauseUi(false);startQuestionTimer();if(istZeit()||round.step_count>1){startMedia(500);loadPlayers()}
+setPauseUi(false);startQuestionTimer();fehlerWeg();if(istZeit()||round.step_count>1||fehlRunde===round.id){startMedia(500);loadPlayers()}
 }else{setPauseUi(false);startNextTimer()}
 }
 
@@ -948,7 +989,8 @@ async function loadPool(){
 const zaehle=()=>supabase.from("questions").select("id",{count:"exact",head:true});
 const[zahlen,jeLevel]=await Promise.all([Promise.all(ARTEN.map(([art])=>zaehle().eq("quiz_type",art))),Promise.all(LEVEL.map((_,i)=>zaehle().eq("quiz_type","music_steps").eq("difficulty",i+1)))]);
 levelZahlen=jeLevel.map(z=>z.count??0);
-if(zahlen.some(z=>z.count==null))return setStatus("Fragen konnten nicht gezählt werden. Bitte Seite neu laden.","error");
+if(zahlen.some(z=>z.count==null)){setStatus("Keine Verbindung zu den Fragen, neuer Versuch …","error");return setTimeout(loadPool,3000)}
+fehlerWeg();
 $("mix").replaceChildren();
 let songsNeu=()=>{};
 zeigeLevels(()=>songsNeu());
@@ -976,7 +1018,23 @@ show("einfach",!an);show("weitere",an);
 $("mehrKnopf").textContent=an?"← Zurück":"Weitere Einstellungen";$("mehrKnopf").setAttribute("aria-expanded",an);
 }
 $("mehrKnopf").onclick=()=>zeigeWeitere($("weitere").classList.contains("hidden"));
-$("weiterZumCode").onclick=()=>{zeigeSchritt("code");zeigeWeitere(false)};
+$("weiterZumCode").onclick=()=>{zeigeSchritt("code");zeigeWeitere(false);technikPruefen()};
+// Bevor es losgeht: Kommen Songs, Bilder und Echtzeit in diesem Netz an?
+async function technikPruefen(){
+const fehlt=await pruefeNetz(supabase);
+$("technik").textContent=fehlt.length?`${fehlt.join(" und ")} kommen in diesem Netz nicht an. Besser den Hotspot eines Handys nehmen.`:"";
+$("technik").classList.toggle("warnung",fehlt.length>0);
+return!fehlt.length;
+}
+$("tonTest").onclick=async()=>{
+$("tonTest").disabled=true;$("technik").classList.remove("warnung");$("technik").textContent="♫ Hört ihr den Beat aus dem Fernseher?";
+const an=await spieleTestton();
+setTimeout(async()=>{
+if(!an)$("technik").textContent="Der Browser sperrt den Ton. Bitte nochmal klicken.";
+else if(await technikPruefen())$("technik").textContent="Songs, Bilder und Verbindung sind in Ordnung.";
+$("tonTest").disabled=false;
+},2600);
+};
 $("zuEinstellungen").onclick=()=>zeigeSchritt("einstellungen");
 $("spielerzahl").onchange=e=>{spielerzahl=Number(e.target.value);merke();zeigeFiguren();pruefeBereit()};
 $("startQuiz").onclick=async()=>{
@@ -1009,7 +1067,8 @@ showEnd();
 
 zeigeModus();
 const lobbyParam=new URLSearchParams(location.search).get("lobby");
-if(lobbyParam)restore(lobbyParam);
+if(lobbyParam)restore(lobbyParam);else bieteFortsetzen().catch(()=>{});
+window.quizBereit?.();
 </script>
 </body>
 </html>
