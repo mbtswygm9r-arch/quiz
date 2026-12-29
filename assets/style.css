@@ -217,6 +217,8 @@ body.tv::before{display:none}
 .tv .figur .rumpf{clip-path:inset(42% 0 0 0)}
 .tv .figur.posenbild .vorn .kopf{clip-path:none;animation:none}
 .tv .figur.posenbild .vorn .rumpf{display:none}
+/* Erhobene Arme: Pose so weit senken, dass ihr höchster Punkt unter der Fernsehkante (562) bleibt */
+.tv .figur.posenbild .vorn{top:calc(max(0, 572 - var(--y) - var(--oben)*var(--w)*1.5)/(var(--w)*1.5)*100%)}
 .tv .figur.da[data-pose=sieg] .wippe{animation:feiern .65s var(--versatz,0s) ease-in-out infinite}
 .tv .figur.da[data-pose=daneben] .wippe{animation:abwinken 1.95s ease-in-out infinite}
 @keyframes wippen{0%,100%{transform:rotate(-1.3deg)}25%,75%{transform:translateY(1.6%)}50%{transform:rotate(1.3deg)}}
