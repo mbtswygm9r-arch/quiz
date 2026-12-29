@@ -14,7 +14,7 @@
 <div class="shell">
 <header class="topbar">
 <div class="brand"><img src="assets/bilder/logo.webp" alt="Deutschrap-Quiz" width="1100" height="697"></div>
-<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><button id="vollbild" type="button" class="hidden">⛶ Vollbild</button><span class="version">v39</span></div>
+<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><button id="vollbild" type="button" class="hidden">⛶ Vollbild</button><span class="version">v40</span></div>
 </header>
 
 <main>
@@ -120,6 +120,7 @@
 <ul id="playerStatus"></ul>
 <div class="controls">
 <button id="endButton" class="ghost">Spiel beenden</button>
+<span id="codeInfo" class="code-info"></span>
 <button id="pauseButton" class="ghost">Pause</button>
 <button id="revealButton" class="ghost">Auflösen</button>
 <button id="nextButton" class="ghost">Nächste Frage</button>
@@ -347,7 +348,7 @@ letzteWiederholung=Date.now();startMedia(0);
 function pauseAudio(on){if(on&&(istZeit()||round?.step_count>1)&&!round.revealed_at){stoppeClip();clearTimeout(snippetTimer)}const a=$("media").querySelector("audio");if(a){if(on)a.pause();else a.play().catch(()=>{})}}
 
 function showLobby(){
-$("lobbyCode").textContent=lobby.code;
+$("lobbyCode").textContent=lobby.code;$("codeInfo").textContent="Lobby-Code "+lobby.code;
 const u=new URL("join.html",location.href);u.search="";u.searchParams.set("lobby",lobby.code);$("joinLink").textContent=u;renderQr(u.toString());
 const h=new URL(location.href);h.searchParams.set("lobby",lobby.code);history.replaceState(null,"",h);
 show("start",false);
