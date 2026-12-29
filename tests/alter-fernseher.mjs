@@ -20,7 +20,7 @@ try {
   ok(/tv\.html/.test(tv.url()), 'landet auf der Fassung für alte Browser');
   await tv.evaluate(() => localStorage.setItem('quiz_mix', JSON.stringify({ multiple_choice: 1, image: 1, music: 0, music_steps: 0, quote: 1, song_facts: 1 })));
   await tv.reload(); await tv.click('#createLobby');
-  await bis(() => !document.querySelector('#weiterZumCode').disabled); await tv.click('#weiterZumCode');
+  await bis(() => !document.querySelector('#lobby').classList.contains('hidden') && !document.querySelector('#weiterZumCode').disabled); await warte(500); await tv.click('#weiterZumCode');
   const code = await tv.$eval('#lobbyCode', e => e.textContent.trim());
   const p = await (await alt.newContext(devices['Pixel 7'])).newPage(); p.setDefaultTimeout(20000);
   await p.goto(`${BASE}/join.html?lobby=${code}`); await p.fill('#nameInput', 'Test Alt'); await p.click('#nameButton');
