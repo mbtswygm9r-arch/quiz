@@ -46,7 +46,7 @@ jobs:
           BUNT: ${{ inputs.bunt && '1' || '' }}
         run: |
           node tests/generalprobe.mjs zeitleiste > zeitleiste.log 2>&1 & z=$!
-          TV=1920x1080 node tests/generalprobe.mjs quiz > gross.log 2>&1 & g=$!
+          TV=1920x1080 TVBROWSER=${{ inputs.bunt && 'webkit' || 'chromium' }} node tests/generalprobe.mjs quiz > gross.log 2>&1 & g=$!
           q=0; node tests/generalprobe.mjs quiz || q=1
           wait $z || q=1
           wait $g || q=1
