@@ -11,6 +11,10 @@ on:
         description: 'Statt des kurzen Tests die Generalprobe mit vier Handys spielen (Quiz und Zeitleiste)'
         type: boolean
         default: false
+      bunt:
+        description: 'Generalprobe mit iPhone- und Firefox-Browsern statt nur Chromium'
+        type: boolean
+        default: false
 
 jobs:
   e2e:
@@ -28,7 +32,7 @@ jobs:
         run: |
           npm init -y
           npm install @playwright/test
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium ${{ inputs.bunt && 'webkit firefox' || '' }}
 
       - name: Branch lokal ausliefern
         if: ${{ inputs.lokal }}
@@ -38,9 +42,11 @@ jobs:
 
       - name: Generalprobe
         if: ${{ inputs.probe }}
+        env:
+          BUNT: ${{ inputs.bunt && '1' || '' }}
         run: |
           node tests/generalprobe.mjs zeitleiste > zeitleiste.log 2>&1 & z=$!
-          TV=1920x1080 node tests/generalprobe.mjs quiz > gross.log 2>&1 & g=$!
+          TV=1920x1080 TVBROWSER=${{ inputs.bunt && 'webkit' || 'chromium' }} node tests/generalprobe.mjs quiz > gross.log 2>&1 & g=$!
           q=0; node tests/generalprobe.mjs quiz || q=1
           wait $z || q=1
           wait $g || q=1
