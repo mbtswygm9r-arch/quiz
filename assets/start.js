@@ -1,7 +1,7 @@
 // Läuft vor allem anderen und ohne moderne Syntax: erkennt Browser, in denen das Quiz nicht gehen kann,
 // und Seiten, die nicht fertig laden. Die Seite meldet sich mit window.quizBereit(), sobald sie steht.
 (function(){
-var tv=/host\.html/.test(location.pathname),box=null;
+var alt=/tv\.html/.test(location.pathname),tv=alt||/host\.html/.test(location.pathname),box=null;
 function melde(titel,text,knopf){
 if(!document.body)return document.addEventListener("DOMContentLoaded",function(){melde(titel,text,knopf)});
 if(box)return;
@@ -20,9 +20,12 @@ document.body.appendChild(box);
 }
 var speicher=true;
 try{localStorage.setItem("quiz_test","1");localStorage.removeItem("quiz_test")}catch(e){speicher=false}
-var modern="noModule" in document.createElement("script")&&window.CSS&&CSS.supports&&window.Promise&&Promise.allSettled&&window.AbortController;
-// Die Bühne auf dem Fernseher braucht Container-Abfragen und :has (Chrome 106, Safari 16, Firefox 121)
-if(modern&&tv)modern=CSS.supports("container-type:inline-size")&&CSS.supports("selector(:has(a))");
+var modern="noModule" in document.createElement("script")&&window.CSS&&CSS.supports&&window.Promise&&window.AbortController;
+// Ältere Fernseher (ab Chrome 68, LG ab 2020) bekommen tv.html, die Fassung für alte Browser.
+// Die normale Bühne braucht Container-Abfragen und :has (Chrome 106, Safari 16, Firefox 121).
+if(tv)modern=modern&&Promise.prototype.finally&&CSS.supports("display","grid");
+else modern=modern&&Promise.allSettled;
+if(modern&&tv&&!alt&&!(Promise.allSettled&&CSS.supports("container-type:inline-size")&&CSS.supports("selector(:has(a))"))){location.replace("tv.html"+location.search);return}
 if(!modern){melde("Dieser Browser ist zu alt fürs Quiz",tv?"Nimm einen Laptop mit aktuellem Chrome, Safari oder Edge und verbinde ihn mit dem Fernseher.":"Öffne den Link in Chrome oder Safari, oder nimm ein anderes Handy.");window.quizBereit=function(){};return}
 if(!speicher)melde("Bitte im normalen Browser öffnen","Hier darf sich das Quiz deinen Platz nicht merken. Öffne den Link in Safari oder Chrome.");
 var uhr=setTimeout(function(){melde("Das Quiz lädt nicht fertig","Prüfe die Verbindung. Klappt es im WLAN nicht, schalte es aus und nimm das Handynetz.","Neu laden")},15000);

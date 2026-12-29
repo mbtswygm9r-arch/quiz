@@ -19,6 +19,10 @@ on:
         description: 'Generalprobe mit nur einem Quiz, also der Last eines echten Abends'
         type: boolean
         default: false
+      alt:
+        description: 'Nur prüfen, ob die Fassung für alte Fernseher (tv.html) in echten alten Browsern läuft'
+        type: boolean
+        default: false
 
 jobs:
   e2e:
@@ -44,6 +48,17 @@ jobs:
           python3 -m http.server 8000 >/dev/null 2>&1 &
           echo "QUIZ_BASE=http://localhost:8000" >> "$GITHUB_ENV"
 
+      - name: Alte Fernseher
+        if: ${{ inputs.alt }}
+        run: |
+          PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=1 npm install puppeteer@1.4.0 puppeteer-core@1.20.0
+          for n in 561732 706915 812847; do
+            curl -sSfo alt.zip "https://storage.googleapis.com/chromium-browser-snapshots/Linux_x64/$n/chrome-linux.zip"
+            unzip -q alt.zip -d "$RUNNER_TEMP/c$n"
+          done
+          q=0; PUPPETEER=puppeteer node tests/alter-fernseher.mjs "$RUNNER_TEMP/c561732/chrome-linux/chrome" || q=1
+          for n in 706915 812847; do node tests/alter-fernseher.mjs "$RUNNER_TEMP/c$n/chrome-linux/chrome" || q=1; done; exit $q
+
       - name: Generalprobe
         if: ${{ inputs.probe }}
         env:
@@ -60,7 +75,7 @@ jobs:
           exit $q
 
       - name: Run E2E test
-        if: ${{ !inputs.probe }}
+        if: ${{ !inputs.probe && !inputs.alt }}
         run: node tests/e2e-quiz.mjs
 
       - name: Upload failure screenshots
