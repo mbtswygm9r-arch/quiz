@@ -14,7 +14,7 @@
 <div class="shell">
 <header class="topbar">
 <div class="brand"><img src="assets/bilder/logo.webp" alt="Deutschrap-Quiz" width="1100" height="697"></div>
-<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><button id="vollbild" type="button" class="hidden">⛶ Vollbild</button><span class="version">v37</span></div>
+<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><button id="vollbild" type="button" class="hidden">⛶ Vollbild</button><span class="version">v38</span></div>
 </header>
 
 <main>
@@ -98,7 +98,7 @@
 
 <section id="quiz" class="hidden">
 <div class="q-head">
-<div class="q-tags"><h2 class="pill gold"><span id="questionWort">Frage</span> <span id="questionNumber"></span><span class="of">/</span><span id="questionTotal"></span></h2><span id="stepInfo" class="pill hidden"></span><span id="levelInfo" class="pill hidden"></span></div>
+<div class="q-tags"><h2 class="pill gold"><span id="questionWort">Frage</span> <span id="questionNumber"></span><span class="of">/</span><span id="questionTotal"></span></h2><span id="artInfo" class="pill hidden"></span><span id="stepInfo" class="pill hidden"></span><span id="levelInfo" class="pill hidden"></span><span id="pauseInfo" class="pill">Pause</span></div>
 <div id="clock" class="clock"><span id="countdown">40</span><span class="unit">s</span></div>
 </div>
 <div id="timebar" class="timebar"><i></i></div>
@@ -106,6 +106,8 @@
 <p id="zitatFrage" class="kicker hidden">Frei übersetzt: Wer rappt das?</p>
 <p id="questionText"></p>
 <div id="media"></div>
+<ul id="auswahl" class="auswahl hidden"></ul>
+<p id="regel" class="regel hidden"></p>
 <button id="replayButton" class="ghost hidden">▶ Ausschnitt nochmal</button>
 <div id="reveal" class="hidden">
 <div id="correctAnswer"></div>
@@ -117,6 +119,7 @@
 <ul id="leisten" class="leisten hidden"></ul>
 <ul id="playerStatus"></ul>
 <div class="controls">
+<button id="endButton" class="ghost">Spiel beenden</button>
 <button id="pauseButton" class="ghost">Pause</button>
 <button id="revealButton" class="ghost">Auflösen</button>
 <button id="nextButton" class="ghost">Nächste Frage</button>
@@ -137,10 +140,13 @@
 <div id="endFiguren" class="figuren" aria-hidden="true"></div>
 <div class="sofa"></div>
 <ul id="endNamen" class="namen"></ul>
-<div id="endWahl" class="aktion wahl hidden">
+<div id="endWahl" class="aktion wahl">
+<button type="button" id="nochmalSpielen">Nochmal spielen</button>
+<span id="endAnsichten" class="hidden">
 <button type="button" data-zeigt="endstand">Endstand</button>
 <button type="button" data-zeigt="statistik">Statistik</button>
 <button type="button" data-zeigt="bestenliste">Bestenliste</button>
+</span>
 </div>
 </div>
 </section>
@@ -157,7 +163,7 @@ import{PIXEL,pixelbild}from"./assets/pixelbild.js";
 import{LEVEL}from"./assets/schwierigkeit.js";
 import{jahre}from"./assets/zeitleiste.js";
 import{FIGUREN,REIHENFOLGE,bild,ladeVor,baueFigur,posiere,dreheWeg,begruesse}from"./assets/figuren.js";
-import{baueStatistik,baueBestenliste}from"./assets/statistik.js";
+import{ARTEN as ART_NAME,baueStatistik,baueBestenliste}from"./assets/statistik.js";
 const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT");
 const $=id=>document.getElementById(id);
 bleibWach();haltTonBereit();vollbildKnopf($("vollbild"));zeigerAusblenden();
@@ -251,7 +257,7 @@ if(offen)stopMedia();
 const{data,error}=await supabase.rpc("song_timeline",{p_round_id:id});
 if(round?.id!==id||offen!==!round.revealed_at)return;
 if(error){setStatus("Fehler: "+fehlertext(error),"error");return nochmalVersuchen(zeigeZeitleiste)}
-if(!data)return stopMedia();
+if(!data){stopMedia();return zeigeAuswahl()}
 fehlerWeg();
 const box=el("div","zeitleiste");
 for(const k of data){const karte=el("div","karte"+(k.neu?" neu":""));karte.append(el("b",null,k.jahr),el("span",null,k.title),el("small",null,k.artist));box.append(karte)}
@@ -347,7 +353,7 @@ const h=new URL(location.href);h.searchParams.set("lobby",lobby.code);history.re
 show("start",false);
 const m=merker(),wunsch=Number(m.spieler||new URLSearchParams(location.search).get("spieler"));
 if(wunsch>=1&&wunsch<=PLAETZE.length)spielerzahl=wunsch;
-figuren=m.figuren||{};
+figuren=m.figuren||{};stamm=m.stamm||stamm;
 $("spielerzahl").querySelector(`[value="${spielerzahl}"]`).checked=true;
 zeigeSchritt(m.schritt==="code"?"code":"einstellungen");zeigeFiguren();
 }
@@ -358,27 +364,37 @@ const PLAETZE=[[765],[624,910],[480,767,1054],[335,624,910,1196]];
 let spielerzahl=4,mitspieler=[];
 // Schritt und Spielerzahl überstehen einen Reload; gemerkt wird nur die aktuelle Lobby
 function merker(){try{const m=JSON.parse(localStorage.getItem("quiz_host_lobby"));return m?.code===lobby.code?m:{}}catch(e){return{}}}
-function merke(){localStorage.setItem("quiz_host_lobby",JSON.stringify({code:lobby.code,schritt:$("lobby").dataset.schritt,spieler:spielerzahl,figuren}))}
+function merke(){localStorage.setItem("quiz_host_lobby",JSON.stringify({code:lobby.code,schritt:$("lobby").dataset.schritt,spieler:spielerzahl,figuren,stamm}))}
 function zeigeSchritt(s){
 $("lobby").dataset.schritt=s;merke();
 // Verdeckte Knöpfe sollen auch per Tastatur nicht erreichbar sein
 document.querySelector(".einstellungen").inert=s==="code";
 document.querySelector(".beitritt").inert=$("startQuiz").inert=s!=="code";
+pruefeBereit();
 }
 const vorgeladen=ladeVor();
 $("startFiguren").append(...REIHENFOLGE.slice(0,4).map(baueFigur));
 // Wer welche Figur hat: {Spieler-ID: Figur}. Jede gibt es pro Lobby nur einmal, die Vergabe macht der Fernseher.
 let figuren={};
+// Nach „Nochmal spielen“ bekommt jeder seine Figur aus dem letzten Spiel zurück: {Nutzer-ID: Figur}
+let stamm={};
 const figurVonName=new Map();
 const freieFiguren=()=>REIHENFOLGE.filter(f=>!Object.values(figuren).includes(f));
 function verteileFiguren(players){
 const ohne=[...players].sort((a,b)=>a.joined_at<b.joined_at?-1:1).filter(p=>!figuren[p.id]);
 let neu=false;
-for(const p of ohne){const f=freieFiguren()[0];if(f){figuren[p.id]=f;neu=true}}
+const reserviert=Object.entries(stamm).filter(([id])=>!players.some(p=>p.user_id===id)).map(([,f])=>f);
+for(const p of ohne){const frei=freieFiguren(),f=frei.includes(stamm[p.user_id])?stamm[p.user_id]:frei.find(x=>!reserviert.includes(x))??frei[0];if(f){figuren[p.id]=f;neu=true}}
 for(const p of players)figurVonName.set(p.display_name,figuren[p.id]);
 if(neu){merke();sendeFiguren()}
 }
-function sendeFiguren(){sendControl("figuren",{figuren})}
+// bereit: Alle sind da, dann darf auch ein Handy das Quiz starten
+let bereit=false;
+function sendeFiguren(){sendControl("figuren",{figuren,bereit})}
+function pruefeBereit(){
+const jetzt=!$("startQuiz").disabled&&$("lobby").dataset.schritt==="code"&&mitspieler.length>=spielerzahl;
+if(jetzt!==bereit){bereit=jetzt;sendeFiguren()}
+}
 // Wunsch von einem Handy: gilt nur in der Lobby und nur, wenn die Figur noch frei ist
 async function waehleFigur({spieler,figur}){
 if(!mitspieler.some(p=>p.id===spieler))await loadPlayers();
@@ -415,15 +431,50 @@ $("dabei").textContent=!mitspieler.length?`Noch niemand da. ${spielerzahl===1?"E
 :weitere.length?`Außerdem dabei: ${weitere.join(", ")}`:"Alle da, es kann losgehen!";
 }
 
-async function createLobby(){
-try{
+async function neueLobby(){
 await login();
-for(let i=0;i<5;i++){
+for(let i=0;;i++){
 const{data,error}=await supabase.rpc("create_lobby",{p_code:code()});
-if(!error){lobby=data;showLobby();show("lobby");subscribe();setStatus("Lobby bereit","success");return}
-if(!String(error.message).includes("duplicate"))throw error;
+if(!error)return data;
+if(i>=4||!String(error.message).includes("duplicate"))throw error;
 }
+}
+async function createLobby(){
+if(erstellt)return;
+erstellt=true;
+try{lobby=await neueLobby();showLobby();show("lobby");subscribe();setStatus("Lobby bereit","success")}
+catch(e){setStatus("Fehler: "+fehlertext(e),"error")}
+finally{erstellt=false}
+}
+// Nochmal spielen: neue Lobby mit denselben Einstellungen, direkt beim QR-Code. Die Handys suchen nach dem
+// Endstand selbst nach der neuen Lobby desselben Fernsehers; „neu“ auf dem Steuerkanal beschleunigt das nur.
+let erstellt=false,endeSeit=0;
+async function nochmalSpielen(){
+if(erstellt||$("end").classList.contains("hidden"))return;
+erstellt=true;$("nochmalSpielen").disabled=true;
+try{
+const neu=await neueLobby();
+await Promise.race([controlChannel?.send({type:"broadcast",event:"control",payload:{action:"neu"}}),new Promise(r=>setTimeout(r,800))]);
+const{data:alle}=await supabase.from("players").select("*").eq("lobby_id",lobby.id);
+for(const p of alle||[])if(figuren[p.id])stamm[p.user_id]=figuren[p.id];
+const alteKanaele=[...supabase.getChannels()];
+raeumeAuf();
+lobby=neu;localStorage.setItem("quiz_host_lobby",JSON.stringify({code:neu.code,schritt:"code",spieler:spielerzahl,figuren:{},stamm}));
+showLobby();show("end",false);show("lobby");subscribe();loadPool();
+// erst jetzt abmelden: Ohne einen offenen Kanal schließt die Bibliothek die Verbindung, auch für die neuen
+for(const k of alteKanaele)supabase.removeChannel(k);
+setStatus("Lobby bereit","success");
 }catch(e){setStatus("Fehler: "+fehlertext(e),"error")}
+finally{erstellt=false;$("nochmalSpielen").disabled=false}
+}
+// Alles vergessen, was zum letzten Spiel gehört
+function raeumeAuf(){
+[questionTimer,nextTimer,wechsel].forEach(clearInterval);clearTimeout(versuch);stopMedia();
+round=currentQ=zeit=shownRoundId=gezeigt=controlChannel=null;questionNo=0;leistenBild="";
+paused=revealing=stepping=advancing=ausgewertet=spielerDa=bereit=false;
+mitspieler=[];figuren={};fertigeSpieler=new Set();fehlRunde=null;fehlversuche=ausfaelle=0;figurVonName.clear();gezeigtePosen.clear();
+$("quiz").classList.remove("pausiert");$("pauseButton").textContent="Pause";
+$("figuren").replaceChildren();$("players").replaceChildren();show("reveal",false);show("endAnsichten",false);zeigeAnsicht("endstand");
 }
 
 // Nach einem Reload die Lobby aus der URL wieder aufnehmen
@@ -453,12 +504,13 @@ $("fortsetzen").href="?lobby="+encodeURIComponent(code);show("fortsetzen");
 }
 
 let spielerDa=false;
-function startErlauben(){const n=mixSumme(),mixOk=modus()==="zeitleiste"||(n>=1&&n<=MAX_FRAGEN);$("weiterZumCode").disabled=!mixOk;$("startQuiz").disabled=!mixOk||!spielerDa||lobby?.status!=="waiting"}
+function startErlauben(){const n=mixSumme(),mixOk=modus()==="zeitleiste"||(n>=1&&n<=MAX_FRAGEN);$("weiterZumCode").disabled=!mixOk;$("startQuiz").disabled=!mixOk||!spielerDa||lobby?.status!=="waiting";pruefeBereit()}
 async function loadPlayers(){
 if(!lobby)return;
+const spiel=lobby.id;
 const stand=round?.id+":"+round?.step;
 const{data:players}=await supabase.from("players").select("*").eq("lobby_id",lobby.id).order("score",{ascending:false}).order("joined_at");
-if(!players)return;
+if(!players||lobby.id!==spiel)return;
 verteileFiguren(players);
 if(!round&&JSON.stringify(players)!==JSON.stringify(mitspieler)){mitspieler=players;zeigeFiguren()}
 spielerDa=players.length>0;startErlauben();
@@ -567,7 +619,7 @@ $("quiz").classList.toggle("zeit",istZeit());show("leisten",istZeit());$("questi
 currentQ=q;show("zitatFrage",istZitat());$("questionText").classList.toggle("zitat",istZitat());renderStepInfo();
 const level=q.quiz_type==="music_steps"&&!istZeit()?LEVEL[q.difficulty-1]:null;
 show("levelInfo",Boolean(level));$("levelInfo").textContent=level??"";$("levelInfo").dataset.level=q.difficulty??"";
-startMedia();
+zeigeArt();startMedia();
 if(istZeit()&&!r.revealed_at){fertigeSpieler=new Set();ladeLeisten()}
 $("reveal").classList.add("hidden");
 $("nextButton").disabled=false;$("nextButton").textContent=weiterText();
@@ -577,6 +629,35 @@ setPauseUi(r.paused_remaining_s!=null);
 if(r.revealed_at){await renderReveal();if(!paused)startNextTimer()}
 else{gezeigt=null;startQuestionTimer()}
 loadPlayers();
+}
+
+// Frageart als Schild; beim ersten Mal steht dazu, wie sie funktioniert
+const REGEL={
+zeitleiste:"Sortiert den Song auf dem Handy in eure Zeitleiste ein. Liegt er richtig, gehört die Karte euch.",
+multiple_choice:"Tippt auf dem Handy. Die erste richtige Antwort holt die Punkte.",
+image:"Das Bild wird langsam schärfer. Die erste richtige Antwort holt die Punkte.",
+music:"Hört zu und antwortet auf dem Handy. Die erste richtige Antwort holt die Punkte.",
+music_steps:"Vier Ausschnitte, jeder länger als der letzte. Je früher ihr den Song erkennt, desto mehr Punkte.",
+quote:"Erst frei tippen, dann gibt es vier Antworten, dann zwei. Je früher, desto mehr Punkte.",
+song_facts:"Alles rund um Songs, Alben und Jahre. Die erste richtige Antwort holt die Punkte."};
+const erklaert=new Map();
+function zeigeArt(){
+const art=istZeit()?"zeitleiste":currentQ.quiz_type,name=!istZeit()&&ART_NAME[art];
+show("artInfo",Boolean(name));$("artInfo").textContent=name||"";
+if(!erklaert.has(art))erklaert.set(art,round.id);
+const text=!round.revealed_at&&(erklaert.get(art)===round.id?REGEL[art]:!istZeit()&&round.step_count===1&&currentQ.answer_mode==="text"&&"Tippt eure Antwort ins Handy. Kleine Tippfehler sind egal.");
+show("regel",Boolean(text));$("regel").textContent=text||"";
+show("auswahl",false);
+if(!istZeit()&&currentQ.answer_mode==="choice"&&!["quote","song_facts"].includes(art))zeigeAuswahl();
+}
+// Antworten zum Mitlesen, mit denselben Buchstaben und Farben wie auf den Handys
+async function zeigeAuswahl(){
+const id=round.id;
+if(round.revealed_at)return;
+const{data}=await supabase.from("question_options").select("id,option_text,sort_order").eq("question_id",round.question_id).order("sort_order");
+if(round?.id!==id||round.revealed_at||!data?.length)return;
+$("auswahl").replaceChildren(...data.map((o,i)=>{const li=el("li");li.append(el("b",null,"ABCDEFGH"[i]??""),el("span",null,o.option_text));return li}));
+show("auswahl");
 }
 
 function calcRemaining(){
@@ -600,7 +681,7 @@ tick();questionTimer=setInterval(tick,1000);
 }
 
 function setPauseUi(on){
-paused=on;$("pauseButton").textContent=on?"Weiter":"Pause";
+paused=on;$("pauseButton").textContent=on?"Weiter":"Pause";$("quiz").classList.toggle("pausiert",on);
 if(on)$("nextIn").textContent="Pausiert";
 pauseAudio(on);
 }
@@ -653,8 +734,9 @@ $("correctAnswer").replaceChildren(box);
 }else $("correctAnswer").replaceChildren();
 $("answers").replaceChildren();show("korrekturHint",false);
 $("nextButton").textContent=weiterText();
-uhrAus();show("reveal");
+uhrAus();versteckeFrage();show("reveal");
 }
+function versteckeFrage(){show("auswahl",false);show("regel",false)}
 // Lange Texte oder viele Antworten: Inhalt verkleinern, bis alles auf den Fernseher passt
 function passeAn(){
 if($("quiz").classList.contains("hidden"))return;
@@ -673,8 +755,8 @@ if(istZeit())return zeigeSong();
 const{data:res,error}=await supabase.rpc("round_results",{p_round_id:round.id});
 if(error){setStatus("Fehler: "+fehlertext(error),"error");nochmalVersuchen(()=>{if(round.revealed_at)renderReveal()})}else fehlerWeg();
 $("correctAnswer").replaceChildren(el("small",null,"Richtige Antwort"),document.createTextNode(res?.solution??"–"));
-const{data:players}=await supabase.from("players").select("id,display_name").eq("lobby_id",lobby.id).order("joined_at");
-const steps=round.step_count>1;
+const{data:players}=await supabase.from("players").select("id,display_name,score").eq("lobby_id",lobby.id).order("joined_at");
+const steps=round.step_count>1,geloest=(res?.answers||[]).some(a=>a.is_correct),gewertet=(players||[]).some(p=>p.score>0);
 verteileFiguren(players||[]);
 $("answers").replaceChildren(...(players||[]).map((p,i)=>{
 const mine=(res?.answers||[]).filter(a=>a.player_id===p.id);
@@ -682,23 +764,25 @@ const mine=(res?.answers||[]).filter(a=>a.player_id===p.id);
 const a=mine.find(x=>x.points>0)||mine.find(x=>x.is_correct)||mine[mine.length-1];
 const ok=a?.is_correct;
 const row=el(a?"button":"div","antwort "+(!a?"offen":ok?"richtig":"falsch")+(a?.overridden?" korrigiert":""));
-const was=!a?"keine Antwort":a.text+(steps?` · Stufe ${a.step}`:"");
-row.append(jubelFigur(p,i,!a?null:ok?"sieg":"daneben"),avatar(p.display_name),el("b",null,p.display_name),el("span","was",was),el("span","icon",!a?"–":ok?`+${a.points||0}`:"✗"));
+const was=!a?geloest?"zu langsam":"keine Antwort":a.text+(steps?` · Stufe ${a.step}`:"");
+row.append(jubelFigur(p,i,!a?null:ok?"sieg":"daneben"),avatar(p.display_name),el("b",null,p.display_name),el("span","was",was),el("span","icon",!a?"–":ok?`+${a.points||0}`:"✗"),el("span","gesamt",(gewertet?`${1+players.filter(o=>o.score>p.score).length}. · `:"")+`${p.score} Pkt`));
 if(a){row.type="button";row.title=ok?"Als falsch werten":"Als richtig werten";row.onclick=()=>korrigiere(a.answer_id,!ok)}
 return row;
 }));
-show("korrekturHint",(res?.answers||[]).length>0);
+// Umwerten geht immer, nötig ist es praktisch nur bei getippten Antworten
+show("korrekturHint",currentQ?.answer_mode==="text"&&(res?.answers||[]).some(a=>!a.is_correct));
 show("replayButton",false);
 if(currentQ?.quiz_type==="song_facts")zeigeZeitleiste();
 else if(currentQ?.quiz_type!=="image")stopMedia();
 pixel?.aufdecken();
-uhrAus();
+uhrAus();versteckeFrage();aufgeloestSeit=Date.now();
 show("reveal");
 }
 
 // Bei der Auflösung schaut jede Figur über ihre Antwortkarte wie sonst über die Couch: richtig = Sieg,
 // falsch = daneben, ohne Antwort bleibt sie mit dem Rücken zu uns sitzen
 const gezeigtePosen=new Map();
+let aufgeloestSeit=0;
 function jubelFigur(p,i,pose){
 const box=el("span","ausguck");box.setAttribute("aria-hidden","true");
 if(!figuren[p.id])return box;
@@ -750,14 +834,18 @@ await loadQuestion();
 }
 
 async function showEnd(){
+const spiel=lobby.id,nochmal=()=>setTimeout(()=>{if(lobby.id===spiel)showEnd()},2000);
+if($("end").classList.contains("hidden"))endeSeit=Date.now();
 clearInterval(questionTimer);clearInterval(nextTimer);stopMedia();show("lobby",false);show("quiz",false);show("end");
 const{data:players,error}=await supabase.from("players").select("*").eq("lobby_id",lobby.id).order("score",{ascending:false});
-if(error){setStatus("Fehler: "+fehlertext(error),"error");setTimeout(showEnd,2000);return}
+if(lobby.id!==spiel)return;
+if(error){setStatus("Fehler: "+fehlertext(error),"error");return nochmal()}
 // Zeitleiste: gewonnen hat, wer die meisten Karten hat
 const karten=new Map();
 if(istZeit()){
 const{data,error}=await supabase.rpc("timeline_state",{p_lobby_id:lobby.id});
-if(error){setStatus("Fehler: "+fehlertext(error),"error");setTimeout(showEnd,2000);return}
+if(lobby.id!==spiel)return;
+if(error){setStatus("Fehler: "+fehlertext(error),"error");return nochmal()}
 for(const p of data.players)karten.set(p.id,p.cards.length);
 }
 fehlerWeg();
@@ -778,26 +866,29 @@ const ANSICHTEN=["endstand","statistik","bestenliste"];
 let wechsel=null,ausgewertet=false;
 function zeigeAnsicht(a){
 document.querySelectorAll("#end [data-ansicht]").forEach(n=>n.classList.toggle("hidden",n.dataset.ansicht!==a));
-document.querySelectorAll("#endWahl button").forEach(b=>{const an=b.dataset.zeigt===a;b.setAttribute("aria-pressed",an);b.classList.toggle("ghost",!an)});
+document.querySelectorAll("#endAnsichten button").forEach(b=>{const an=b.dataset.zeigt===a;b.setAttribute("aria-pressed",an);b.classList.toggle("ghost",!an)});
 }
 async function zeigeAuswertung(){
 if(ausgewertet)return;
 ausgewertet=true;
+const spiel=lobby.id;
 const[stat,liste]=await Promise.all([supabase.rpc("game_stats",{p_lobby_id:lobby.id}),supabase.rpc("leaderboard")]);
+if(lobby.id!==spiel)return;
 if(stat.error||liste.error){
 // der Endstand steht auch ohne Auswertung; nur bei Funkloch lohnt ein neuer Versuch
 console.warn("Auswertung fehlt:",(stat.error||liste.error).message);
 ausgewertet=false;
-if(/fetch|network|load failed/i.test((stat.error||liste.error).message))setTimeout(zeigeAuswertung,3000);
+if(/fetch|network|load failed/i.test((stat.error||liste.error).message))setTimeout(()=>{if(lobby.id===spiel)zeigeAuswertung()},3000);
 return;
 }
 $("statistik").replaceChildren(...baueStatistik(stat.data));
 $("bestenliste").replaceChildren(...baueBestenliste(liste.data,stat.data));
-zeigeAnsicht("endstand");show("endWahl");
+zeigeAnsicht("endstand");show("endAnsichten");
 let i=0;clearInterval(wechsel);
 wechsel=setInterval(()=>zeigeAnsicht(ANSICHTEN[++i%ANSICHTEN.length]),12000);
 }
-$("endWahl").onclick=e=>{const a=e.target.dataset.zeigt;if(a){clearInterval(wechsel);zeigeAnsicht(a)}};
+$("nochmalSpielen").onclick=nochmalSpielen;
+$("endAnsichten").onclick=e=>{const a=e.target.dataset.zeigt;if(a){clearInterval(wechsel);zeigeAnsicht(a)}};
 // Auf dem Startbild lässt sich die Bestenliste auch ohne Spiel ansehen
 $("zeigeListe").onclick=async e=>{
 e.preventDefault();
@@ -822,13 +913,17 @@ if(p.new?.id&&p.new.id===shownRoundId){round={...round,...p.new};return zeigeAuf
 if(p.new?.status==="active")loadQuestion();
 }).subscribe();
 supabase.channel("answers-"+lobby.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"player_answers"},p=>{if(p.new.round_id===round?.id)loadPlayers()}).subscribe();
-supabase.channel("lobby-status-"+lobby.id).on("postgres_changes",{event:"UPDATE",schema:"public",table:"lobbies",filter:`id=eq.${lobby.id}`},p=>{lobby={...lobby,...p.new};if(p.new.status==="finished")showEnd()}).subscribe();
+supabase.channel("lobby-status-"+lobby.id).on("postgres_changes",{event:"UPDATE",schema:"public",table:"lobbies",filter:`id=eq.${lobby.id}`},p=>{if(p.new.id!==lobby.id)return;lobby={...lobby,...p.new};if(p.new.status==="finished")showEnd()}).subscribe();
 controlChannel=supabase.channel("control-"+lobby.id);
 controlChannel.on("broadcast",{event:"control"},({payload})=>{
 // Pause-Wunsch von einem Spielerhandy
 if(payload.action==="pause")pauseGame(false);
 if(payload.action==="resume")resumeGame(false);
 if(payload.action==="replay")nochmal();
+if(payload.action==="start"&&bereit)$("startQuiz").click();
+// „Nächste Frage“ vom Handy, aber erst, wenn alle die Auflösung sehen konnten
+if(payload.action==="weiter"&&round?.revealed_at&&payload.runde===round.id&&Date.now()-aufgeloestSeit>2500){if(paused)setPauseUi(false);nextQuestion()}
+if(payload.action==="revanche"&&Date.now()-endeSeit>3000)nochmalSpielen();
 if(payload.action==="figur?")sendeFiguren();
 if(payload.action==="figur")waehleFigur(payload);
 }).subscribe();
@@ -856,6 +951,8 @@ $("modus").addEventListener("change",zeigeModus);
 // Fragen-Mix: Anzahl je Fragenart, begrenzt auf die vorhandenen Fragen
 const ARTEN=[["multiple_choice","Textfragen"],["image","Bilderrätsel"],["music","Song läuft"],["music_steps","Songraten"],["quote","Rapzitate"],["song_facts","Songwissen"]];
 const MAX_FRAGEN=100;
+// übliche Dauer je Frage samt Auflösung, grob geschätzt
+const MINUTEN={music_steps:1.2,quote:1};
 let mix={};
 try{mix=JSON.parse(localStorage.getItem("quiz_mix"))||{}}catch{}
 const mixFelder={};
@@ -863,10 +960,10 @@ function mixWerte(){return Object.fromEntries(Object.entries(mixFelder).map(([ar
 function mixSumme(){return Object.values(mixWerte()).reduce((a,b)=>a+b,0)}
 function mixGeaendert(){
 const n=mixSumme();
-$("questionPool").textContent=n===0?"Wähle mindestens eine Frage aus.":n>MAX_FRAGEN?`${n} Fragen gewählt, höchstens ${MAX_FRAGEN} sind möglich.`:`${n} ${n===1?"Frage":"Fragen"} insgesamt, zufällig gemischt`;
+$("questionPool").textContent=n===0?"Wähle mindestens eine Frage aus.":n>MAX_FRAGEN?`${n} Fragen gewählt, höchstens ${MAX_FRAGEN} sind möglich.`:`${n} ${n===1?"Frage":"Fragen"}, zufällig gemischt, etwa ${Math.max(1,Math.round(Object.entries(mixWerte()).reduce((s,[art,k])=>s+k*(MINUTEN[art]??.7),0)))} Min.`;
 startErlauben();
 }
-// Schwierigkeit fürs Songraten. Alle Level gewählt = kein Filter, dann sind auch Songs ohne Level dabei
+// Schwierigkeit fürs Songraten. Ohne eigene Wahl nur Songs, die eine normale Runde kennen kann. Alle Level gewählt = kein Filter, dann sind auch Songs ohne Level dabei
 let levelZahlen=[],levels=new Set();
 const levelFilter=()=>levels.size<LEVEL.length?[...levels].sort():null;
 const songZahl=alle=>levelFilter()?.reduce((n,l)=>n+levelZahlen[l-1],0)??alle;
@@ -877,6 +974,7 @@ if(!levelZahlen.some(Boolean))return;
 let wahl=[];
 try{wahl=JSON.parse(localStorage.getItem("quiz_song_levels"))||[]}catch{}
 wahl=wahl.filter(l=>levelZahlen[l-1]);
+if(!wahl.length)wahl=[1,2,3].filter(l=>levelZahlen[l-1]);
 if(wahl.length)levels=new Set(wahl);
 $("levels").replaceChildren(...LEVEL.map((name,i)=>{
 const f=el("input"),label=el("label"),chip=el("span",null,name);
@@ -942,7 +1040,7 @@ $("tonTest").disabled=false;
 },2600);
 };
 $("zuEinstellungen").onclick=()=>zeigeSchritt("einstellungen");
-$("spielerzahl").onchange=e=>{spielerzahl=Number(e.target.value);merke();zeigeFiguren()};
+$("spielerzahl").onchange=e=>{spielerzahl=Number(e.target.value);merke();zeigeFiguren();pruefeBereit()};
 $("startQuiz").onclick=async()=>{
 const t=Number(picked("timeLimit"))||40;
 $("startQuiz").disabled=true;
@@ -960,6 +1058,16 @@ $("replayButton").onclick=nochmal;
 $("pauseButton").onclick=()=>paused?resumeGame(true):pauseGame(true);
 $("revealButton").onclick=reveal;
 $("nextButton").onclick=nextQuestion;
+// Spiel vorzeitig beenden: zweimal tippen, damit es nicht aus Versehen passiert
+let sicherTimer=null;
+function fragNach(an){clearTimeout(sicherTimer);$("endButton").classList.toggle("sicher",an);$("endButton").textContent=an?"Wirklich beenden?":"Spiel beenden";if(an)sicherTimer=setTimeout(()=>fragNach(false),4000)}
+$("endButton").onclick=async()=>{
+if(!$("endButton").classList.contains("sicher"))return fragNach(true);
+fragNach(false);
+const{error}=await supabase.rpc("end_lobby",{p_code:lobby.code});
+if(error)return setStatus("Fehler: "+fehlertext(error),"error");
+showEnd();
+};
 
 zeigeModus();
 const lobbyParam=new URLSearchParams(location.search).get("lobby");

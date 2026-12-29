@@ -19,7 +19,7 @@
   <div id="nameBox" class="card">
     <h1>Bist du dabei?</h1>
     <p class="lead">Nimm immer denselben Namen, dann zählen deine Siege in der Bestenliste.</p>
-    <input id="nameInput" type="text" placeholder="Dein Name" maxlength="30" autocomplete="nickname" enterkeyhint="next" />
+    <input id="nameInput" type="text" placeholder="Dein Name" maxlength="16" autocomplete="nickname" enterkeyhint="next" />
     <button id="nameButton" type="button">Weiter</button>
     <p id="nameStatus" class="status error"></p>
     <button id="platzButton" type="button" class="ghost hidden">Das bin ich, Platz übernehmen</button>
@@ -35,6 +35,7 @@
     <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     <div class="big">Du bist drin!</div>
     <p class="lead">Schau auf den TV: Du sitzt schon auf der Couch.</p>
+    <button id="startButton" type="button" style="display:none;">Alle da? Quiz starten</button>
     <h2 class="figuren-titel">Wähle deine Figur</h2>
     <div id="figurenwahl" class="figurenwahl"></div>
     <p id="wartenStatus" class="pill"></p>
@@ -59,6 +60,7 @@
     const joinStatus = document.getElementById("joinStatus");
     const joinBox = document.getElementById("joinBox");
     const wartenBox = document.getElementById("wartenBox");
+    const startButton = document.getElementById("startButton");
     const wartenStatus = document.getElementById("wartenStatus");
     const VERSION = "v5.8";
     console.log(`[INIT][${VERSION}] Join-Skript geladen`);
@@ -152,9 +154,19 @@
       if (!ich) return;
       const kanal = supabase.channel(`control-${aktuelleLobbyId}`);
       const wahl = figurenwahl(document.getElementById("figurenwahl"), kanal, ich.id);
-      kanal.on("broadcast", { event: "control" }, ({ payload }) => wahl.empfange(payload))
+      kanal.on("broadcast", { event: "control" }, ({ payload }) => {
+        wahl.empfange(payload);
+        if (payload.action === "figuren") startButton.style.display = payload.bereit ? "" : "none";
+      })
         .subscribe(status => { if (status === "SUBSCRIBED") wahl.frage(); });
       setInterval(wahl.nachfassen, 3000);
+      // „Alle da“ kann im Funkloch verloren gehen: solange der Startknopf fehlt, ab und zu nachfragen
+      setInterval(() => { if (startButton.style.display === "none" && !leitetWeiter) wahl.frage(); }, 7000);
+      startButton.onclick = () => {
+        startButton.disabled = true;
+        setTimeout(() => { startButton.disabled = false; }, 3000);
+        kanal.send({ type: "broadcast", event: "control", payload: { action: "start" } });
+      };
     }
     function insSpiel(verzoegerung) {
       if (leitetWeiter) return;

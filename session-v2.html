@@ -13,6 +13,7 @@
 <div class="shell">
 <header>
 <div class="brand"><img src="assets/bilder/logo.webp" alt="Deutschrap-Quiz" width="1100" height="697"></div>
+<button type="button" id="pauseButton" class="ghost hidden">Pause</button>
 </header>
 <main>
 <div id="loading" class="card state">Lade Quiz …</div>
@@ -37,26 +38,26 @@
 </div>
 <ul id="tipps" class="tipps"></ul>
 <button type="button" id="legenButton" class="legen hidden">Tippe auf einen Platz</button>
-<div class="pausebar"><button id="pauseButton" class="ghost">Pause</button></div>
 </div>
 <div id="waiting" class="card state hidden">
 <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
 <div class="big" id="waitingTitle">Antwort ist drin</div>
 <p class="lead" id="waitingText">Warte auf die Auflösung am TV …</p>
 <ul id="tippsWarten" class="tipps"></ul>
-<div class="pausebar"><button id="pauseButtonWaiting" class="ghost">Pause</button></div>
 </div>
 <div id="result" class="card state hidden">
 <p id="resultText"></p>
 <div id="solution" class="loesung"></div>
 <p class="stand"></p>
+<button type="button" id="weiterButton" class="ghost">Nächste Frage ⏭</button>
 </div>
 <div id="finished" class="card state hidden">
-<div class="icon">🏆</div>
-<h2>Quiz beendet</h2>
+<div class="icon" id="endeIcon">🎤</div>
+<h2 id="endeTitel">Quiz beendet</h2>
 <p class="stand"></p>
 <ul id="meineStatistik" class="meine-statistik"></ul>
-<p class="lead">Schau auf den TV, da steht der Sieger.</p>
+<button type="button" id="revancheButton">Nochmal spielen</button>
+<p id="revancheText" class="lead">Bleib auf dieser Seite, dann bist du in der nächsten Runde automatisch dabei.</p>
 </div>
 <!-- nur sichtbar, solange #waiting oder #result zu sehen ist (style.css) -->
 <button type="button" id="melden" aria-pressed="false">👎 Schlechte Frage</button>
@@ -84,8 +85,8 @@ timeMax=Math.max(timeMax,sec,1);
 $("timebar").style.setProperty("--p",Math.max(0,Math.min(1,sec/timeMax)));
 $("countdown").parentElement.classList.toggle("urgent",sec<=10);$("timebar").classList.toggle("urgent",sec<=10);
 }
-function show(id,on=true){$(id).classList.toggle("hidden",!on)}
-function hideAll(){["loading","question","waiting","result","finished"].forEach(i=>show(i,false))}
+function show(id,on=true){$(id).classList.toggle("hidden",!on);if(on&&["question","waiting","result"].includes(id))$("pauseButton").classList.remove("hidden")}
+function hideAll(){["loading","question","waiting","result","finished","pauseButton"].forEach(i=>show(i,false))}
 async function login(){const{data:{session}}=await supabase.auth.getSession();if(!session)await supabase.auth.signInAnonymously()}
 
 // Abfrage mit Fehler statt leerem Ergebnis, damit ein Funkloch nicht wie "nichts da" aussieht
@@ -330,7 +331,7 @@ if(tippen&&(!steps||zitat))setTimeout(()=>$("textAnswer").focus(),50);
 
 function setPaused(on){
 paused=on;
-["pauseButton","pauseButtonWaiting"].forEach(id=>{const b=$(id);if(b)b.textContent=paused?"Weiter":"Pause"});
+$("pauseButton").textContent=paused?"Weiter":"Pause";$("pauseButton").classList.toggle("ghost",!paused);
 }
 function togglePause(){
 setPaused(!paused);
@@ -342,7 +343,12 @@ const b=$("nochmalButton");b.disabled=true;setTimeout(()=>b.disabled=false,1500)
 controlChannel?.send({type:"broadcast",event:"control",payload:{action:"replay"}});
 };
 
+// Weiterblättern vom Sofa aus; der Knopf kommt erst, wenn alle die Auflösung lesen konnten
+$("weiterButton").onclick=()=>{$("weiterButton").disabled=true;controlChannel?.send({type:"broadcast",event:"control",payload:{action:"weiter",runde:round?.id}})};
+let weiterRunde=null;
+function sperreWeiter(id){if(weiterRunde===id)return;weiterRunde=id;$("weiterButton").disabled=true;setTimeout(()=>{if(weiterRunde===id)$("weiterButton").disabled=false},3500)}
 async function showResult(r){
+sperreWeiter(r.id);$("weiterButton").textContent=ziel?"Nächster Song ⏭":"Nächste Frage ⏭";
 if(ziel)return zeigeKartenErgebnis(r);
 const[p,res]=await Promise.all([getPlayer(),hol(supabase.rpc("round_results",{p_round_id:r.id}))]);
 if(round?.id!==r.id)return;
@@ -362,11 +368,43 @@ hideAll();show("result");
 await zeigeStand();
 }
 
+function zeigePlatz(platz,von){
+const sieg=platz===1&&von>1;
+$("endeIcon").textContent=sieg?"🏆":["🎤","🎤","🥈","🥉"][platz]??"🎤";
+$("endeTitel").textContent=sieg?"Du hast gewonnen!":platz&&von>1?`Platz ${platz}`:"Quiz beendet";
+}
+// --- Nächste Runde: Der Fernseher legt eine neue Lobby an, das Handy zieht von selbst mit um ---
+let alteLobby=null,versucht=null,ziehtUm=false;
+async function sucheNeueRunde(){
+if(ziehtUm||document.visibilityState!=="visible"||$("finished").classList.contains("hidden"))return;
+ziehtUm=true;
+try{
+alteLobby??=await hol(supabase.from("lobbies").select("host_user_id,created_at").eq("id",lobbyId).single());
+const neu=await hol(supabase.from("lobbies").select("id,code,status,created_at").eq("host_user_id",alteLobby.host_user_id).order("created_at",{ascending:false}).limit(1).maybeSingle());
+const spaeter=Date.parse(neu?.created_at)-Date.parse(alteLobby.created_at);
+if(!neu||neu.id===lobbyId||!(spaeter>0&&spaeter<432e5)||neu.status==="finished"||versucht===neu.id+neu.status)return;
+const{data:{session}}=await supabase.auth.getSession();
+const ich=await hol(supabase.from("players").select("display_name").eq("lobby_id",lobbyId).eq("user_id",session.user.id).maybeSingle());
+if(!ich)return;
+const{error}=await supabase.rpc("join_lobby",{p_code:neu.code,p_display_name:ich.display_name});
+// z. B. „Das Quiz läuft bereits“: nicht alle paar Sekunden neu versuchen
+if(error){if(!/fetch|network|load failed/i.test(error.message))versucht=neu.id+neu.status;return}
+const u=new URL(neu.status==="waiting"?"join.html":"session-v2.html",location.href);u.search="";u.searchParams.set("lobby",neu.code);location.replace(u);
+}catch(e){console.warn("Suche nach der nächsten Runde:",e.message)}
+finally{ziehtUm=false}
+}
+$("revancheButton").onclick=()=>{
+$("revancheButton").disabled=true;$("revancheText").textContent="Gleich geht’s weiter …";
+controlChannel?.send({type:"broadcast",event:"control",payload:{action:"revanche"}});
+setTimeout(()=>{$("revancheButton").disabled=false;$("revancheText").textContent="Noch nichts passiert? Dann am TV auf „Nochmal spielen“ klicken."},6000);
+};
+
 // Eigener Punktestand und Platz (gleiche Punkte = gleicher Platz)
 async function zeigeStand(){
 if(ziel){
 const{ich,players,target}=await ladeLeiste();if(!ich)return;
 const n=ich.cards.length,platz=1+players.filter(p=>p.cards.length>n).length;
+zeigePlatz(platz,players.length);
 document.querySelectorAll(".stand").forEach(e=>e.textContent=`Du hast ${n} von ${target} Karten · Platz ${platz} von ${players.length}`);
 return;
 }
@@ -374,6 +412,7 @@ const p=await getPlayer();if(!p)return;
 const players=await hol(supabase.from("players").select("id,score").eq("lobby_id",lobbyId));
 const me=players?.find(x=>x.id===p.id);if(!me)return;
 const platz=1+players.filter(x=>x.score>me.score).length;
+zeigePlatz(me.score?platz:0,players.length);
 document.querySelectorAll(".stand").forEach(e=>e.textContent=`Du hast ${me.score} Punkte · Platz ${platz} von ${players.length}`);
 }
 
@@ -401,6 +440,7 @@ break}catch(e){console.warn("Start fehlgeschlagen:",e.message);await new Promise
 window.quizBereit?.();bleibWach();
 await load();
 setInterval(abgleich,4000);document.addEventListener("visibilitychange",abgleich);
+setInterval(sucheNeueRunde,4000);document.addEventListener("visibilitychange",sucheNeueRunde);
 supabase.channel("rounds-"+lobbyId).on("postgres_changes",{event:"*",schema:"public",table:"rounds",filter:`lobby_id=eq.${lobbyId}`},load).subscribe();
 supabase.channel("lobby-"+lobbyId).on("postgres_changes",{event:"UPDATE",schema:"public",table:"lobbies",filter:`id=eq.${lobbyId}`},p=>{if(p.new.status==="finished")load()}).subscribe();
 controlChannel=supabase.channel("control-"+lobbyId);
@@ -410,12 +450,13 @@ letzteZeit=Date.now();setCountdown(payload.remaining);
 // Uhr läuft, aber keine Frage da: das Datenbank-Ereignis kam vor dem fertigen Abo
 if(!round&&!nachladen){nachladen=true;load().finally(()=>{nachladen=false})}
 }
+if(payload.action==="neu")sucheNeueRunde();
 if(payload.action==="pause")setPaused(true);
 if(payload.action==="resume")setPaused(false);
 // Host hat eine Bewertung korrigiert
 if(payload.action==="rescored"&&round?.revealed_at)showResult(round).catch(()=>{ergebnisRunde=null});
 }).subscribe();
-["pauseButton","pauseButtonWaiting"].forEach(id=>$(id)?.addEventListener("click",togglePause));
+$("pauseButton").addEventListener("click",togglePause);
 }
 init();
 </script>

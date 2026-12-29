@@ -673,6 +673,75 @@ textarea{resize:vertical;line-height:1.4}
 .admin #meldungen summary{cursor:pointer;color:var(--muted);font-weight:700}
 .admin #meldungen details p{margin:10px 0 0;font-weight:700}
 .tv .q-stage:has(#reveal:not(.hidden)) #zitatFrage{display:none}
+
+/* =========================================================
+   Feinschliff fürs Wohnzimmer: Antworten am TV, Regeln, Pause, Knöpfe
+   ========================================================= */
+/* Antworten zum Mitlesen, Buchstaben und Farben wie auf den Handys */
+.tv .auswahl{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:1.6vh 1.2vw}
+.tv .auswahl li{--opt:var(--a);display:flex;align-items:center;gap:.6em;min-width:0;padding:.45em .7em;border-radius:.55em;background:var(--opt);color:var(--ink);font-family:var(--display);font-size:clamp(22px,2vw,46px);line-height:1.15}
+.tv .auswahl li:nth-child(4n+2){--opt:var(--b)}
+.tv .auswahl li:nth-child(4n+3){--opt:var(--c)}
+.tv .auswahl li:nth-child(4n+4){--opt:var(--d)}
+.tv .auswahl b{flex:none;display:grid;place-items:center;width:1.6em;height:1.6em;border-radius:.35em;background:var(--ink);color:var(--opt);font-weight:400}
+.tv .auswahl span{min-width:0;overflow-wrap:anywhere}
+/* Bild links, Antworten rechts daneben: so bleibt das Bild groß */
+.tv .q-stage:has(.q-image):has(#auswahl:not(.hidden)){display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;align-items:center;gap:2.4vh 3vw}
+.tv .q-stage:has(.q-image):has(#auswahl:not(.hidden))>*{grid-column:1/-1}
+.tv .q-stage:has(.q-image) #auswahl:not(.hidden){grid-column:2;grid-template-columns:1fr}
+.tv .q-stage:has(.q-image):has(#auswahl:not(.hidden)) #media{grid-column:1}
+.tv .q-stage:has(#auswahl:not(.hidden)) .q-image{max-width:44vw;height:auto;max-height:50vh}
+.tv .q-stage:has(#auswahl:not(.hidden)) .pixelbild{height:50vh;width:auto}
+.tv .regel{margin:0;color:var(--muted);font-weight:700;font-size:1.15em}
+/* Pause muss man vom Sofa aus sehen */
+.tv #pauseInfo{display:none;background:var(--hot);color:var(--ink);animation:pulse 1.6s ease-in-out infinite}
+.tv .pausiert #pauseInfo{display:inline-flex}
+.tv .pausiert :is(#timebar,#clock){opacity:.4}
+/* Nur die Knöpfe, die gerade etwas tun */
+.tv #quiz:has(#reveal.hidden) #nextButton,.tv #quiz:has(#reveal:not(.hidden)) #revealButton{display:none}
+.tv #endButton{margin-right:auto;background:none;border-color:transparent;box-shadow:none;color:var(--muted)}
+.tv #endButton.sicher{background:var(--rot);color:#fff}
+/* Auflösung: Der Punktestand steht in der Antwortkarte, die Leiste darunter wäre doppelt */
+.tv #quiz:not(.zeit):has(#reveal:not(.hidden)) #playerStatus{display:none}
+.tv .antwort .icon{grid-row:1;text-align:right}
+.tv .antwort .gesamt{grid-column:3;grid-row:2;text-align:right;font-weight:800;font-size:.95em;color:var(--gold);white-space:nowrap}
+.tv .antwort.offen{opacity:1;color:var(--muted)}
+.tv .antwort.offen .ausguck{opacity:.6}
+.tv [data-figuren=an] .antwort:has(.figur){grid-template-columns:minmax(0,1fr) auto}
+.tv [data-figuren=an] .antwort:has(.figur) .avatar{display:none}
+.tv [data-figuren=an] .antwort:has(.figur) :is(b,.was){grid-column:1}
+.tv [data-figuren=an] .antwort:has(.figur) :is(.icon,.gesamt){grid-column:2}
+.tv #correctAnswer small{font-size:.42em;letter-spacing:.12em}
+/* Endstand: Nochmal spielen ist der Hauptknopf, die Ansichten stehen daneben */
+.tv #endAnsichten{display:flex;align-items:center;gap:.4cqw}
+.tv .szene .wahl #nochmalSpielen{font-size:2.1cqw}
+.tv .szene .wahl #endAnsichten button{font-size:1.45cqw}
+.tv .szene .wahl #endAnsichten button:not(.ghost){background:var(--ink);color:var(--creme);box-shadow:none}
+
+/* Handy: Pause oben rechts statt unter den Antworten, dort tippt man sie im Eifer aus Versehen */
+.phone header #pauseButton{width:auto;font-size:1rem;padding:10px 18px}
+.phone #startButton{margin:0 0 6px}
+.phone #weiterButton{margin-top:18px;font-size:1.05rem;padding:13px}
+.phone #finished .meine-statistik{margin:14px 0}
+.phone #finished .lead{margin:14px 0 0;font-size:.95rem}
+@media (max-height:740px){
+  .phone:not(.sofa) header{margin-bottom:8px}
+  .phone:not(.sofa) header .brand{font-size:.95rem}
+  .phone #question{gap:10px}
+  .phone #options{gap:9px}
+  .phone #options button{min-height:60px;padding:8px 12px}
+  .phone .state .icon{font-size:3rem}
+}
+/* Handy quer: Antworten nebeneinander, schmaler Kopf */
+@media (orientation:landscape) and (max-height:500px){
+  .phone:not(.sofa) .shell{max-width:900px;padding-top:8px}
+  .phone:not(.sofa) header{margin-bottom:4px}
+  .phone:not(.sofa) header .brand{font-size:.7rem}
+  .phone header #pauseButton{padding:6px 14px}
+  .phone #options:not(.zeitleiste){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .phone .figurenwahl{grid-template-columns:repeat(10,minmax(0,1fr))}
+}
+.phone .stand,.phone .lead{text-wrap:balance}
 /* Technik auf dem Fernseher: Vollbild, Zeiger, Ton-Test, Ausfall von Song oder Bild */
 .tv.ohne-zeiger,.tv.ohne-zeiger *{cursor:none!important}
 .tv #vollbild{font-size:.85em;padding:.5em .9em;box-shadow:none;border-width:2px;pointer-events:auto}
