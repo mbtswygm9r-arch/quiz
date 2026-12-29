@@ -456,7 +456,7 @@ body.phone{font-size:17px}
 .tv .leisten .zahl.vorn{color:var(--gold)}
 .tv .leisten .daneben{color:var(--bad);margin-left:.4em}
 .tv .leisten:has(li:nth-child(5)) li{font-size:.92em;padding:.2em .8em}
-.tv .zeit .eq{justify-content:flex-start;margin-bottom:0}
+.tv .clip.song .eq{justify-content:flex-start;margin-bottom:0}
 .tv .zeit #replayButton{align-self:flex-start}
 /* ab fünf Leuten Platz sparen, damit alle Reihen auf den Fernseher passen */
 .tv .zeit:has(.leisten li:nth-child(5)) .eq,.tv .zeit:has(.leisten li:nth-child(5)):has(#reveal:not(.hidden)) #questionText{display:none}
@@ -750,7 +750,7 @@ textarea{resize:vertical;line-height:1.4}
 .tv .code-knoepfe button{font-size:.9em;padding:.4em .9em;white-space:nowrap}
 .tv #technik{margin:.6em 0 0;font-size:.85em;line-height:1.25;max-width:26em;min-height:2.5em;color:var(--muted)}
 .tv #technik.warnung{color:var(--gold);font-weight:800}
-.tv .ton-knopf{display:block;font-size:clamp(28px,3vw,68px);line-height:1.1;padding:.7em 1.2em;animation:pulse 1.6s ease-in-out infinite}
+.tv .ton-knopf{display:block;font-size:clamp(28px,3vw,68px);line-height:1.1;padding:.7em 1.2em;transform-origin:0 50%;animation:pulse 1.6s ease-in-out infinite}
 .tv .ausfall{font-family:var(--display);font-size:1.8em;margin:0;color:var(--gold)}
 
 /* Lobby-Code bleibt während des Spiels sichtbar, zum Nachkommen oder für den Wechsel auf ein anderes Handy */
