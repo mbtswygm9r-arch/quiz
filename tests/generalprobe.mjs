@@ -1,7 +1,7 @@
 // Generalprobe gegen die Live-Seite: ganzer Quizabend mit vier Handys und allen Fragearten (quiz)
 // oder der Modus Zeitleiste (zeitleiste). Aufruf: node tests/generalprobe.mjs quiz|zeitleiste
 // Gibt nie Fragen oder Lösungen aus, die Logs sind öffentlich. „Test …“-Namen zählen nicht für die Bestenliste.
-import { chromium } from '@playwright/test';
+import { chromium, webkit, firefox, devices } from '@playwright/test';
 
 const BASE = process.env.QUIZ_BASE || 'https://mbtswygm9r-arch.github.io/quiz';
 const MODUS = process.argv[2] || 'quiz';
@@ -15,9 +15,12 @@ const log = m => console.log(`${((Date.now() - t0) / 1000).toFixed(0).padStart(4
 function ok(c, m) { if (!c) fehler++; log(`${c ? '✓' : '✗ FEHLER'} ${frage ? `[${frage} ${art}] ` : ''}${m}`); return c; }
 const ohneUrl = t => t.replace(/https?:\/\/\S+/g, u => { try { return new URL(u).host + '/…'; } catch { return '…'; } }).slice(0, 200);
 
-const browser = await chromium.launch();
-async function seite(label, width, height) {
-  const c = await browser.newContext({ viewport: { width, height } });
+// BUNT=1: iPhones (WebKit wie in Safari), Android und Firefox statt vier Chromium-Fenstern. TVBROWSER=webkit: Safari am Fernseher
+const BUNT = process.env.BUNT ? [[webkit, 'iPhone 13'], [webkit, 'iPhone SE'], [chromium, 'Pixel 7'], [firefox, null]] : [];
+const offen = new Map();
+const browserFuer = async art => { if (!offen.has(art)) offen.set(art, await art.launch()); return offen.get(art); };
+async function seite(label, width, height, [art, geraet] = [chromium, null]) {
+  const c = await (await browserFuer(art)).newContext(geraet ? devices[geraet] : { viewport: { width, height } });
   await c.addInitScript(() => {
     window.clips = 0;
     const s = AudioBufferSourceNode.prototype.start;
@@ -48,9 +51,9 @@ async function stand(p, regex) {
   if (!gut) ok(false, `${p.label} zeigt „${await t.innerText().catch(() => '?')}“ statt ${regex}`);
 }
 
-const tv = await seite('TV', ...(process.env.TV || '1280x720').split('x').map(Number));
+const tv = await seite('TV', ...(process.env.TV || '1280x720').split('x').map(Number), [{ webkit, firefox, chromium }[process.env.TVBROWSER || 'chromium'], null]);
 const handys = [];
-for (let i = 0; i < 4; i++) handys.push(await seite(NAMEN[i], ...GROESSEN[i]));
+for (let i = 0; i < 4; i++) handys.push(await seite(NAMEN[i], ...GROESSEN[i], BUNT[i]));
 
 async function beitreten() {
   await tv.goto(`${BASE}/host.html`);
@@ -231,5 +234,5 @@ try {
   await tv.reload(); await tv.locator('#endWahl').waitFor(); ok(true, 'Endstand übersteht Neuladen');
 } catch (e) { ok(false, 'ABBRUCH ' + ohneUrl(e.message)); }
 log(fehler ? `${fehler} Fehler` : 'Generalprobe ohne Fehler');
-await browser.close();
+for (const b of offen.values()) await b.close();
 process.exit(fehler ? 1 : 0);
