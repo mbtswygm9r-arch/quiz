@@ -124,10 +124,11 @@ async function quiz() {
     if (frage === 3) { await handys[1].reload(); await handys[1].locator('#question').waitFor(); ok(true, 'Handy neu geladen'); }
     if (frage === 6) {
       // Akku leer: Das Spiel geht auf einem anderen Handy mit demselben Platz weiter. Die Absage „Name vergeben“ gehört dazu
-      const code = new URL(tv.url()).searchParams.get('lobby'), neu = await seite(NAMEN[3], ...GROESSEN[0]);
+      const code = (await tv.innerText('#codeInfo')).split(' ').pop(), neu = await seite(NAMEN[3], ...GROESSEN[0]);
       await handys[3].context().close(); neu.offline = true;
-      await neu.goto(`${BASE}/join.html?lobby=${code}`);
-      await neu.fill('#nameInput', NAMEN[3]); await neu.click('#nameButton'); await neu.click('#platzButton');
+      await neu.goto(`${BASE}/join.html`);
+      await neu.fill('#nameInput', NAMEN[3]); await neu.click('#nameButton');
+      await neu.fill('#codeInput', code); await neu.click('#joinButton'); await neu.click('#platzButton');
       await neu.locator('#question').waitFor(); neu.offline = false; handys[3] = neu;
       ok(await tv.locator('#playerStatus li').count() === 4, 'Platz mit anderem Handy übernommen');
     }
