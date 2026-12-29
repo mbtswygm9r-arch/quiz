@@ -530,7 +530,7 @@ function zeigeSitze(players,answered){
 const reihe=[...players].sort((a,b)=>a.joined_at<b.joined_at?-1:1).map(p=>{
 let s=sitze.get(p.id);
 if(s?.dataset.fig!==(figuren[p.id]??"")){
-s=el("li");s.dataset.fig=figuren[p.id]??"";
+s=el("li","sitz");s.dataset.fig=figuren[p.id]??"";
 const box=el("span","ausguck");box.setAttribute("aria-hidden","true");if(figuren[p.id])box.append(baueFigur(figuren[p.id]));
 s.append(box,el("b"),el("span","pts"),el("span","state","✓"));sitze.set(p.id,s);
 }
@@ -792,7 +792,7 @@ const mine=(res?.answers||[]).filter(a=>a.player_id===p.id);
 // gezeigt wird der erste richtige Tipp, sonst der letzte
 const a=mine.find(x=>x.points>0)||mine.find(x=>x.is_correct)||mine[mine.length-1];
 const ok=a?.is_correct;
-const row=el(a?"button":"div","antwort "+(!a?"offen":ok?"richtig":"falsch")+(a?.overridden?" korrigiert":""));
+const row=el(a?"button":"div","antwort sitz "+(!a?"offen":ok?"richtig":"falsch")+(a?.overridden?" korrigiert":""));
 const was=!a?geloest?"zu langsam":"keine Antwort":a.text+(steps?` · Stufe ${a.step}`:"");
 row.append(jubelFigur(p,i,!a?null:ok?"sieg":"daneben"),avatar(p.display_name),el("b",null,p.display_name),el("span","was",was),el("span","icon",!a?"–":ok?`+${a.points||0}`:"✗"),el("span","gesamt",(gewertet?`${1+players.filter(o=>o.score>p.score).length}. · `:"")+`${p.score} Pkt`));
 if(a){row.type="button";row.title=ok?"Als falsch werten":"Als richtig werten";row.onclick=()=>korrigiere(a.answer_id,!ok)}

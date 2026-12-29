@@ -277,7 +277,7 @@ body.tv{display:flow-root}
 /* Fehlermeldung als Band oben in der Mitte */
 .tv .shell:has(#quiz:not(.hidden)) #status.error{position:fixed;z-index:5;top:1.4vh;left:50%;transform:translateX(-50%);max-width:46vw;padding:.4em 1em;border:var(--kontur);border-radius:.5em;background:var(--rot);color:#fff;font-weight:800;text-align:center}
 .tv #quiz{flex:1;display:flex;flex-direction:column}
-.tv .q-tv{position:relative;flex:1;display:flex;flex-direction:column;gap:1vh;padding:2vh 2.4vw 2.4vh;background:repeating-radial-gradient(circle at 50% 118%,#0a3836 0 5.4vh,#0d4240 5.4vh 10.8vh)}
+.tv .q-tv{position:relative;flex:1;display:flex;flex-direction:column;gap:1vh;padding:2vh 2.4vw 2.4vh;background:repeating-radial-gradient(circle at 50% 118%,#0a3836 0,#0a3836 5.4vh,#0d4240 5.4vh,#0d4240 10.8vh)}
 /* Kopfzeile: Logo, Aufkleber, Schallplatte als Uhr */
 .tv .q-head{display:flex;align-items:center;justify-content:space-between;gap:1em;height:11.4vh;padding-left:18vh}
 .tv .q-tags{display:flex;flex-wrap:wrap;align-items:center;gap:.7em}
@@ -289,7 +289,7 @@ body.tv{display:flow-root}
 .tv .clock{position:relative;flex:none;display:grid;place-items:center;width:12.4vh;height:12.4vh;border-radius:50%;background:var(--ink)}
 .tv .timebar{position:absolute;top:0;right:0;bottom:0;left:0;border-radius:50%;background:conic-gradient(var(--gold) calc(var(--p,1)*360deg),#2b2622 0)}
 .tv .timebar::before,.tv .timebar::after{content:"";position:absolute;border-radius:50%}
-.tv .timebar::before{top:1.1vh;right:1.1vh;bottom:1.1vh;left:1.1vh;background:repeating-radial-gradient(circle,#0d0a08 0 .28vh,#2a2521 .28vh .42vh)}
+.tv .timebar::before{top:1.1vh;right:1.1vh;bottom:1.1vh;left:1.1vh;background:repeating-radial-gradient(circle,#0d0a08 0,#0d0a08 .28vh,#2a2521 .28vh,#2a2521 .42vh)}
 .tv .timebar::after{top:2.3vh;right:2.3vh;bottom:2.3vh;left:2.3vh;background:var(--creme)}
 .tv #countdown{position:relative;font-family:var(--display);font-size:5.4vh;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums}
 .tv .timebar.urgent{background:conic-gradient(var(--rot) calc(var(--p,1)*360deg),#2b2622 0)}
@@ -303,7 +303,7 @@ body.tv{display:flow-root}
 .tv .q-stage #zitatFrage{margin:0;color:var(--gold);font-family:var(--display);font-size:1.7em;letter-spacing:.03em;text-transform:none}
 .tv .q-stage .regel{margin:0;color:var(--creme);font-weight:700;font-size:1.2em}
 .tv #media:empty{display:none}
-.tv #media iframe{width:min(70vw,90vh);aspect-ratio:16/9;border:0;border-radius:18px}
+.tv #media iframe{width:min(70vw,110vh);aspect-ratio:16/9;border:0;border-radius:18px}
 .tv .q-image{border:.5vh solid var(--creme);border-radius:1.2vh;box-shadow:0 0 0 .4vh var(--ink)}
 /* Antworten zum Mitlesen, Buchstaben und Farben wie auf den Handys */
 .tv .auswahl{align-self:stretch}
@@ -315,13 +315,13 @@ body.tv{display:flow-root}
 .tv .clip .eq{height:12vh;gap:1vh;align-items:flex-end;margin:0}
 .tv .clip-text{margin:0}
 .tv .clip.song{flex-direction:row;gap:2.4vw}
-.tv .clip.song::before{content:"";width:19vh;height:19vh;border:.5vh solid var(--ink);border-radius:50%;background:radial-gradient(circle,var(--ink) 0 .7vh,var(--gold) .8vh 3.6vh,transparent 3.7vh),linear-gradient(35deg,transparent 44%,rgba(252,235,211,.3) 50%,transparent 56%),repeating-radial-gradient(circle,#0d0a08 0 .5vh,#35302a .5vh .75vh);animation:platte 1.8s linear infinite}
+.tv .clip.song::before{content:"";width:19vh;height:19vh;border:.5vh solid var(--ink);border-radius:50%;background:radial-gradient(circle,var(--ink) 0,var(--ink) .7vh,var(--gold) .8vh,var(--gold) 3.6vh,transparent 3.7vh),linear-gradient(35deg,transparent 44%,rgba(252,235,211,.3) 50%,transparent 56%),repeating-radial-gradient(circle,#0d0a08 0,#0d0a08 .5vh,#35302a .5vh,#35302a .75vh);animation:platte 1.8s linear infinite}
 .tv .pausiert .clip :is(.eq i,.seg i),.tv .pausiert .clip::before{animation-play-state:paused}
 @keyframes platte{to{transform:rotate(360deg)}}
 .tv .clip .eq i{width:2vh;border:.3vh solid var(--ink);border-radius:.6vh}
 /* Songraten: vier Platten, jede größer als die letzte; das Etikett wächst, solange der Ausschnitt läuft */
 .tv .clip-bar{display:flex;align-items:center;justify-content:center;gap:3vw}
-.tv .clip-bar .seg{--gr:11.5vh;position:relative;display:grid;place-items:center;flex:none;width:var(--gr);height:var(--gr);border:.5vh solid var(--ink);border-radius:50%;overflow:hidden;background:repeating-radial-gradient(circle,#0d0a08 0 .5vh,#35302a .5vh .75vh);color:var(--ink);font-family:var(--display);font-size:2.5vh}
+.tv .clip-bar .seg{--gr:11.5vh;position:relative;display:grid;place-items:center;flex:none;width:var(--gr);height:var(--gr);border:.5vh solid var(--ink);border-radius:50%;overflow:hidden;background:repeating-radial-gradient(circle,#0d0a08 0,#0d0a08 .5vh,#35302a .5vh,#35302a .75vh);color:var(--ink);font-family:var(--display);font-size:2.5vh}
 .tv .clip-bar .seg:nth-child(2){--gr:14vh}
 .tv .clip-bar .seg:nth-child(3){--gr:16.5vh}
 .tv .clip-bar .seg:nth-child(4){--gr:19vh}
@@ -348,7 +348,7 @@ body.tv{display:flow-root}
 /* Die Runde auf der Couch: Figuren stehen bis zur Lehne (310 px der Bühne), davor hängen die Schilder.
    Das Couchbild ist dasselbe wie in der Lobby, seine Lehne beginnt bei 395 von 1536. */
 .tv .q-couch{--px:.06vh;--sitz:18.6vh;position:relative;padding:1.6vh 7.5vw 1.2vh;border-top:.6vh solid var(--ink);
-  background:url("bilder/sofa.webp") center calc(1.6vh + var(--sitz) - 28.2vw)/109.6vw auto no-repeat,linear-gradient(var(--hot) 1vh,var(--gold) 0 2vh,var(--creme) 0)}
+  background:url("bilder/sofa.webp") center calc(1.6vh + var(--sitz) - 28.2vw)/109.6vw auto no-repeat,linear-gradient(var(--hot) 1vh,var(--gold) 0,var(--gold) 2vh,var(--creme) 0)}
 .tv .zeit .q-couch{--sitz:2.4vh;padding-top:5vh}
 .tv .sitze{list-style:none;margin:0;padding:0;display:flex;justify-content:center;gap:1.2vw}
 .tv .sitze:empty{display:none}
@@ -362,7 +362,7 @@ body.tv{display:flow-root}
 .tv .sitze .done .state{transform:none}
 .tv .ausguck{position:absolute;left:-.4vw;right:-.4vw;bottom:100%;height:var(--sitz);margin-bottom:-.6vh;z-index:-1;overflow:hidden;pointer-events:none}
 .tv .q-couch{z-index:0}
-.tv .ausguck .figur{left:calc(50% - var(--w)*var(--px)/2);top:calc((var(--y) - 528)*var(--px));width:calc(var(--w)*var(--px))}
+.tv .ausguck .figur{left:calc(50% - var(--w)*var(--px)/2);top:calc((var(--y) - 528)*var(--px));width:calc(var(--w)*var(--px));height:calc(var(--w)*var(--px)*1.5)}
 .tv .ausguck .figur:not(.da){animation:none}
 /* Bei der Auflösung wird aus dem Namensschild die Antwortkarte */
 .tv #quiz:has(#reveal.hidden) #answers{display:none}
@@ -379,13 +379,13 @@ body.tv{display:flow-root}
 .tv .antwort.offen{background:#d9cbb4}
 
 /* ab fünf Leuten schmale Schilder: alles untereinander */
-.tv .sitze:has(>:nth-child(5)){gap:.7vw}
-.tv .sitze:has(>:nth-child(5))>*{padding:.3em .5em;font-size:1.15vw}
-.tv .sitze:has(>:nth-child(5)) :is(b,.was){grid-column:1/-1}
-.tv .sitze:has(>:nth-child(5)) .was{display:block;white-space:nowrap;text-overflow:ellipsis}
-.tv .sitze:has(>:nth-child(5)) .icon{grid-column:1;grid-row:3;text-align:left;font-size:1.3em}
-.tv .sitze:has(>:nth-child(5)) .gesamt{grid-row:3}
-.tv #playerStatus:has(>:nth-child(5)) :is(b,.pts){grid-column:1/-1;font-size:1.35em;line-height:1.15}
+.tv .sitze:has(.sitz:nth-child(5)){gap:.7vw}
+.tv .sitze:has(.sitz:nth-child(5))>*{padding:.3em .5em;font-size:1.15vw}
+.tv .sitze:has(.sitz:nth-child(5)) :is(b,.was){grid-column:1/-1}
+.tv .sitze:has(.sitz:nth-child(5)) .was{display:block;white-space:nowrap;text-overflow:ellipsis}
+.tv .sitze:has(.sitz:nth-child(5)) .icon{grid-column:1;grid-row:3;text-align:left;font-size:1.3em}
+.tv .sitze:has(.sitz:nth-child(5)) .gesamt{grid-row:3}
+.tv #playerStatus:has(.sitz:nth-child(5)) :is(b,.pts){grid-column:1/-1;font-size:1.35em;line-height:1.15}
 
 /* Steuerung: klein auf der Couch, damit der Blick auf der Frage bleibt */
 .tv .controls{display:flex;align-items:center;gap:.8em;justify-content:flex-end;margin-top:1.5vh}
