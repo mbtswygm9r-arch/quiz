@@ -83,19 +83,21 @@ async function beitreten() {
 
 const neueFrage = n => tv.waitForFunction(n => document.querySelector('#questionNumber').textContent == n && document.querySelector('#reveal').classList.contains('hidden'), n, { timeout: 30000 });
 
+// Kurze Frist: ein Klick, der die Auflösung verpasst, darf nicht erst in der nächsten Frage landen
+const T = { timeout: 4000 };
 async function antworte(p, i, stufe) {
-  if (await sichtbar(p, '#skipButton') && i === 2 && stufe === 1) { await p.click('#skipButton'); return 'skip'; }
+  if (await sichtbar(p, '#skipButton') && i === 2 && stufe === 1) { await p.click('#skipButton', T); return 'skip'; }
   if (await sichtbar(p, '#textForm')) {
     if (art === 'music_steps' && i === 0) {
-      await p.fill('#textAnswer', 'Sido Mein Block');
+      await p.fill('#textAnswer', 'Sido Mein Block', T);
       const v = p.locator('#vorschlaege button').first();
-      if (ok(await v.waitFor({ timeout: 6000 }).then(() => true, () => false), 'Songsuche liefert Vorschläge')) await v.click();
-    } else await p.fill('#textAnswer', 'ganz falsch');
-    await p.click('#textSubmit');
+      if (ok(await v.waitFor({ timeout: 6000 }).then(() => true, () => false), 'Songsuche liefert Vorschläge')) await v.click(T);
+    } else await p.fill('#textAnswer', 'ganz falsch', T);
+    await p.click('#textSubmit', T);
     return 'text';
   }
   const o = p.locator('#options button'), n = await o.count();
-  await o.nth((i + frage) % n).click();
+  await o.nth((i + frage) % n).click(T);
   return `1 aus ${n}`;
 }
 
@@ -136,7 +138,7 @@ async function quiz() {
         await sleep(i * 400);
         // die erste richtige Antwort beendet die Frage für alle
         if (!await sichtbar(p, '#question') || await sichtbar(tv, '#reveal')) return;
-        await Promise.race([antworte(p, i, stufe).then(a => arten.push(a)), p.locator('#result').waitFor()]);
+        await antworte(p, i, stufe).then(a => arten.push(a));
         await Promise.race([p.locator('#waiting').waitFor(), p.locator('#result').waitFor()]);
       } catch (e) { if (!await sichtbar(tv, '#reveal')) ok(false, `${p.label} kann nicht antworten: ${ohneUrl(e.message.split('\n')[0])}`); }
     };
