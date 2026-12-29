@@ -1,30 +1,47 @@
-// Leiste unten: Punkte aller Spieler oder, im Modus Zeitleiste, ihre Karten
+// Leiste unten: alle Spieler auf der Couch oder, im Modus Zeitleiste, ihre Karten
 import { supabase } from "../db-spiel.js";
 import { $, el } from "../dom.js";
+import { baueFigur } from "../figuren.js";
 import { jahre } from "../zeitleiste.js";
 import { zeigeAufloesung } from "./aufloesung.js";
 import { avatar } from "./couch.js";
 import { fehlerWeg, nochmalVersuchen, zeigeFehler } from "./status.js";
 import { spiel } from "./zustand.js";
 
-// ---------- Leiste mit allen Spielern und Punkten ----------
+// ---------- Alle Spieler auf der Couch ----------
 // Gleiche Punkte = gleicher Platz
 export const platzVon = (p, players) => 1 + players.filter((o) => o.score > p.score).length;
 
-// fertig = IDs der Spieler, die geantwortet haben; ohne laufende Frage gibt es keinen Haken
-export function zeigeSpielerleiste(players, fertig) {
-  const offen = fertig && !spiel.runde.revealed_at;
-  const mitPlatz = spiel.runde?.revealed_at && players.some((p) => p.score > 0);
-  $("playerStatus").replaceChildren(
-    ...players.map((p) => {
-      const da = offen && fertig.has(p.id);
-      const li = el("li", da ? "done" : null);
-      if (mitPlatz) li.append(el("span", "rank", `${platzVon(p, players)}.`));
-      li.append(avatar(p.display_name), el("span", null, p.display_name), el("span", "pts", `${p.score} Pkt`));
-      if (offen) li.append(el("span", "state", da ? "✓" : "⏳"));
-      return li;
-    }),
-  );
+// Unten auf der Couch: jede Figur von hinten, davor Name und Punkte; ein Haken, sobald geantwortet ist.
+// Die Plätze bleiben stehen, damit die Figuren beim Nachladen nicht aus dem Takt kommen.
+const sitze = new Map();
+
+function baueSitz(figur) {
+  const sitz = el("li", "sitz");
+  sitz.dataset.fig = figur;
+  const box = el("span", "ausguck");
+  box.setAttribute("aria-hidden", "true");
+  if (figur) box.append(baueFigur(figur));
+  sitz.append(box, el("b"), el("span", "pts"), el("span", "state", "✓"));
+  return sitz;
+}
+
+// fertig = IDs der Spieler, die geantwortet haben
+export function zeigeSitze(players, fertig) {
+  const reihe = [...players]
+    .sort((a, b) => (a.joined_at < b.joined_at ? -1 : 1))
+    .map((p) => {
+      const figur = spiel.figuren[p.id] ?? "";
+      if (sitze.get(p.id)?.dataset.fig !== figur) sitze.set(p.id, baueSitz(figur));
+      const sitz = sitze.get(p.id);
+      sitz.querySelector("b").textContent = p.display_name;
+      sitz.querySelector(".pts").textContent = `${p.score} Pkt`;
+      sitz.classList.toggle("done", !spiel.runde.revealed_at && fertig.has(p.id));
+      return sitz;
+    });
+  const bisher = [...$("playerStatus").children];
+  if (reihe.length !== bisher.length || reihe.some((s, i) => s !== bisher[i]))
+    $("playerStatus").replaceChildren(...reihe);
 }
 
 // ---------- Zeitleisten aller Spieler ----------

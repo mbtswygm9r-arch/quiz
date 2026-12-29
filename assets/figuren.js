@@ -2,15 +2,15 @@ import { el } from "./dom.js";
 import { POSEN } from "./posen.js";
 // Die zehn Figuren. Größe und Lage je Figur stehen in style.css ([data-figur]).
 export const FIGUREN = {
-  a: "Mic",
-  b: "Kette",
-  c: "Zeit",
-  d: "Ohr",
-  e: "Baggy",
-  f: "Vinyl",
-  g: "Cup",
-  h: "Tape",
-  i: "Tag",
+  a: "Stuntman Mic",
+  b: "Xatar seine Kette",
+  c: "FLAAAVOR FLAAAAVE",
+  d: "Samy Delauscher",
+  e: "Baggy Smalls",
+  f: "Rille",
+  g: "Kool Saftas",
+  h: "2Tape Shakur",
+  i: "Krakel-One",
   j: "Bucket",
 };
 // Wer nichts wählt, bekommt die nächste freie Figur: erst die Standardcrew, dann der Rest
@@ -116,7 +116,8 @@ export function figurenwahl(box, sende, spielerId) {
     b.disabled = true;
     img.src = bild(id, "vorn");
     img.alt = "";
-    b.append(img, el("span", null, name));
+    b.setAttribute("aria-label", name);
+    b.append(img);
     b.onclick = () => {
       wunsch = id;
       zeige();
@@ -124,7 +125,10 @@ export function figurenwahl(box, sende, spielerId) {
     };
     return b;
   });
-  box.replaceChildren(...knoepfe);
+  // Der Name der eigenen Figur steht groß darunter, für die Kärtchen sind manche zu lang
+  const titel = el("p", "figuren-name");
+  titel.setAttribute("aria-live", "polite");
+  box.replaceChildren(...knoepfe, titel);
   function zeige() {
     const meine = wunsch ?? stand?.[spielerId];
     const weg = new Set(
@@ -132,6 +136,7 @@ export function figurenwahl(box, sende, spielerId) {
         .filter(([id]) => id !== spielerId)
         .map(([, f]) => f),
     );
+    titel.textContent = FIGUREN[meine] ?? "";
     for (const b of knoepfe) {
       b.disabled = !stand || weg.has(b.dataset.figur);
       b.classList.toggle("vergeben", weg.has(b.dataset.figur));

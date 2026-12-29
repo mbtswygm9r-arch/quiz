@@ -8,10 +8,10 @@ import { zeigeArt, zeigeFragenkopf } from "./frage.js";
 import { sende } from "./kanaele.js";
 import { startErlauben } from "./lobby.js";
 import { fehlRunde, pausiereTon, starteMedien, stoppeMedien, zeigeStufe } from "./medien.js";
-import { ladeLeisten, vergissLeisten, zeigeLeisten, zeigeSpielerleiste } from "./spielerleiste.js";
+import { ladeLeisten, vergissLeisten, zeigeLeisten, zeigeSitze } from "./spielerleiste.js";
 import { fehlerWeg, keinVersuch, nochmalVersuchen, versucheSpaeter, zeigeFehler } from "./status.js";
 import { restzeit, stelleUhr, zeigeCountdown } from "./uhr.js";
-import { istZeit, spiel } from "./zustand.js";
+import { istClip, istZeit, spiel } from "./zustand.js";
 
 // Schutz vor doppelten Klicks und Ereignissen: Runde auf dem Schirm, Runde mit fertiger Auflösung, laufende Schritte
 export let gezeigteRunde = null;
@@ -41,11 +41,11 @@ export async function ladeSpieler() {
   if (!spiel.runde) setzeMitspieler(players);
   spiel.spielerDa = players.length > 0;
   startErlauben();
-  if (!spiel.runde) return zeigeSpielerleiste(players);
+  if (!spiel.runde) return;
   const fortschritt = await ladeFortschritt(players.length);
   if (!fortschritt) return;
   if (istZeit()) zeigeLeisten(fortschritt.fertig);
-  else zeigeSpielerleiste(players, fortschritt.fertig);
+  else zeigeSitze(players, fortschritt.fertig);
   // inzwischen läuft eine andere Frage oder Stufe: das Ergebnis gilt nicht mehr
   if (stand !== rundenStand()) return;
   $("revealButton").disabled = Boolean(spiel.runde.revealed_at);
@@ -251,7 +251,7 @@ export async function setzeFort(broadcast) {
     zeigePause(false);
     starteFrageUhr();
     fehlerWeg();
-    if (istZeit() || spiel.runde.step_count > 1 || fehlRunde === spiel.runde.id) {
+    if (istClip() || spiel.runde.step_count > 1 || fehlRunde === spiel.runde.id) {
       starteMedien(500);
       ladeSpieler();
     }

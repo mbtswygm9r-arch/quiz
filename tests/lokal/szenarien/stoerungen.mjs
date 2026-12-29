@@ -232,7 +232,7 @@ const STOERUNGEN = {
     );
     await antworte(anna, true);
     await wartAufAufloesung(tv);
-    pruefe(/\+10/.test(await tv.innerText("#reveal")), "Stufe 3 richtig: +10");
+    pruefe(/\+10/.test(await tv.innerText("#quiz")), "Stufe 3 richtig: +10");
     // Handy verschläft eine Stufe
     await tv.click("#nextButton");
     await wartAufFrageNr(tv, 2);
@@ -370,10 +370,7 @@ const STOERUNGEN = {
     let i = 0;
     while (!(await tv.locator("#reveal").isVisible()) && i++ < 20) await tv.waitForTimeout(300);
     await wartAufAufloesung(tv);
-    pruefe(
-      (await tv.innerText("#reveal")).match(/\+\d+/g).length === 1,
-      "Gleichzeitig geantwortet: nur einer gewertet",
-    );
+    pruefe((await tv.innerText("#quiz")).match(/\+\d+/g).length === 1, "Gleichzeitig geantwortet: nur einer gewertet");
     // Umwerten kommt auf dem Handy an
     await wartAufErgebnis(anna);
     await wartAufErgebnis(ben);

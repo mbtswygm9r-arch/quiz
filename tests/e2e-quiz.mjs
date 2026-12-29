@@ -181,7 +181,7 @@ try {
     for (const p of [anna, ben]) await p.locator("#question").waitFor({ state: "visible", timeout: 30000 });
     await sleep(1500);
     // Musikfragen: Player nur am TV, nichts auf den Handys
-    const hostMedia = await host.locator("#media audio, #media iframe").count();
+    const hostMedia = await host.locator("#media .song, #media .ton-knopf, #media iframe").count();
     const phoneMedia = (await anna.locator("audio, iframe").count()) + (await ben.locator("audio, iframe").count());
     // Stufen-Fragen: pro Stufe antworten, bis der Host auflöst
     const modes = new Set();

@@ -85,18 +85,10 @@ function passeAn() {
   if ($("quiz").classList.contains("hidden")) return;
   const buehne = document.querySelector(".q-stage");
   const rahmen = document.querySelector(".shell");
-  const platz = innerHeight * 0.948 + 1;
-  const passt = () => rahmen.offsetHeight <= platz;
+  const passt = () => rahmen.offsetHeight <= innerHeight + 1;
   let z = 1;
   buehne.style.zoom = "";
-  buehne.dataset.figuren = "an";
-  // Die Figuren sind Beiwerk: Wird es eng, gehen sie zuerst, damit Frage und Antworten groß bleiben
-  if (!passt()) {
-    buehne.style.zoom = 0.92;
-    if (!passt()) buehne.dataset.figuren = "aus";
-    buehne.style.zoom = "";
-  }
-  while (!passt() && z > 0.6) buehne.style.zoom = z = Math.round((z - 0.04) * 100) / 100;
+  while (!passt() && z > 0.5) buehne.style.zoom = z = Math.round((z - 0.04) * 100) / 100;
 }
 
 new MutationObserver(passeAn).observe($("quiz"), {

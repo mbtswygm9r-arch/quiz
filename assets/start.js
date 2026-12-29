@@ -21,6 +21,20 @@
     p.textContent = text;
     box.appendChild(b);
     box.appendChild(p);
+    if (tv) {
+      // Fernseher legen Adressleiste und Tastatur über die Seite, oben und unten wäre der Hinweis verdeckt
+      box.style.bottom = "0";
+      box.style.paddingTop = "22vh";
+      box.style.fontSize = "28px";
+      b.style.fontSize = "38px";
+      var v = document.createElement("div"),
+        n = /(?:Chrome|Version|Firefox)\/(\d+)/.exec(navigator.userAgent),
+        w = /Web0S|webOS|Tizen[^;)]*/i.exec(navigator.userAgent);
+      v.textContent =
+        "Browser: " + (w ? w[0] + ", " : "") + (n ? n[0].replace("/", " ") : navigator.userAgent.slice(-60));
+      v.style.cssText = "margin-top:24px;font-weight:400";
+      box.appendChild(v);
+    }
     if (knopf) {
       var k = document.createElement("button");
       k.textContent = knopf;

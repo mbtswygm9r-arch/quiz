@@ -230,7 +230,7 @@ async function quiz() {
         ? "music_steps"
         : (await tv.locator("#media .pixelbild").count())
           ? "image"
-          : (await tv.locator("#media audio, #media iframe").count())
+          : (await tv.locator("#media .song, #media .ton-knopf, #media iframe").count())
             ? "music"
             : (await handys[0].locator("#options.zeitleiste").count()) ||
                 (await tv.locator("#media .zeitleiste").count())

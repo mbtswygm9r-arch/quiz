@@ -46,7 +46,7 @@
 <div class="shell">
 <header class="topbar">
 <div class="brand"><img src="assets/bilder/logo.webp" alt="Deutschrap-Quiz" width="1100" height="697"></div>
-<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><button id="vollbild" type="button" class="hidden">⛶ Vollbild</button><span class="version">v41</span></div>
+<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><button id="vollbild" type="button" class="hidden">⛶ Vollbild</button><span class="version">v43</span></div>
 </header>
 
 <main>
@@ -129,11 +129,11 @@
 </section>
 
 <section id="quiz" class="hidden">
+<div class="q-tv">
 <div class="q-head">
 <div class="q-tags"><h2 class="pill gold"><span id="questionWort">Frage</span> <span id="questionNumber"></span><span class="of">/</span><span id="questionTotal"></span></h2><span id="artInfo" class="pill hidden"></span><span id="stepInfo" class="pill hidden"></span><span id="levelInfo" class="pill hidden"></span><span id="pauseInfo" class="pill">Pause</span></div>
-<div id="clock" class="clock"><span id="countdown">40</span><span class="unit">s</span></div>
+<div id="clock" class="clock"><i id="timebar" class="timebar"></i><span id="countdown">40</span></div>
 </div>
-<div id="timebar" class="timebar"><i></i></div>
 <div class="q-stage">
 <p id="zitatFrage" class="kicker hidden">Frei übersetzt: Wer rappt das?</p>
 <p id="questionText"></p>
@@ -143,19 +143,22 @@
 <button id="replayButton" class="ghost hidden">▶ Ausschnitt nochmal</button>
 <div id="reveal" class="hidden">
 <div id="correctAnswer"></div>
-<div id="answers"></div>
 <p id="korrekturHint" class="hint hidden">Falsch bewertet? Antwort antippen, um sie umzuwerten.</p>
 <p id="nextIn"></p>
 </div>
 </div>
 <ul id="leisten" class="leisten hidden"></ul>
-<ul id="playerStatus"></ul>
+</div>
+<div class="q-couch">
+<ul id="playerStatus" class="sitze"></ul>
+<div id="answers" class="sitze"></div>
 <div class="controls">
 <button id="endButton" class="ghost">Spiel beenden</button>
 <span id="codeInfo" class="code-info"></span>
 <button id="pauseButton" class="ghost">Pause</button>
 <button id="revealButton" class="ghost">Auflösen</button>
 <button id="nextButton" class="ghost">Nächste Frage</button>
+</div>
 </div>
 </section>
 

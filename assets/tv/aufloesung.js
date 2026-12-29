@@ -38,13 +38,13 @@ function wichtigsterTipp(tipps) {
 
 function offeneKarte(jemandRichtig) {
   const text = jemandRichtig ? "zu langsam" : "keine Antwort";
-  return { karte: el("div", "antwort offen"), pose: null, text, zeichen: "–" };
+  return { karte: el("div", "antwort sitz offen"), pose: null, text, zeichen: "–" };
 }
 
 // Ein Tipp auf die Karte wertet die Antwort um
 function beantworteteKarte(a) {
   const klasse = (a.is_correct ? "richtig" : "falsch") + (a.overridden ? " korrigiert" : "");
-  const karte = el("button", "antwort " + klasse);
+  const karte = el("button", "antwort sitz " + klasse);
   karte.type = "button";
   karte.title = a.is_correct ? "Als falsch werten" : "Als richtig werten";
   karte.onclick = () => korrigiere(a.answer_id, !a.is_correct);
@@ -106,7 +106,7 @@ export async function zeigeAufloesung() {
   zeige("reveal");
 }
 
-// Bei der Auflösung schaut jede Figur über ihre Antwortkarte wie sonst über die Couch: richtig = Sieg,
+// Bei der Auflösung drehen sich die Figuren auf der Couch um: richtig = Sieg,
 // falsch = daneben, ohne Antwort bleibt sie mit dem Rücken zu uns sitzen
 const gezeigtePosen = new Map();
 

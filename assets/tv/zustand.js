@@ -27,4 +27,7 @@ export const istZitat = () => spiel.frage?.quiz_type === "quote";
 export const istZeit = () => spiel.lobby?.timeline_target != null;
 
 // hier spielt der TV Ausschnitte über Web Audio, die sich wiederholen lassen
-export const istClip = () => istZeit() || (spiel.runde?.step_count > 1 && !istZitat());
+export const istClip = () => istZeit() || (spiel.runde?.step_count > 1 && !istZitat()) || istSong();
+
+// Musikfrage, bei der die ganze Vorschau läuft
+export const istSong = () => spiel.frage?.quiz_type === "music" && spiel.frage.media_type === "apple";

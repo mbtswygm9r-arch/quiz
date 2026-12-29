@@ -18,25 +18,29 @@ function kontext() {
 // das, sonst bleibt der erste Song stumm) und danach unhörbar leise rauschen: Fernseher, AirPlay und
 // Bluetooth-Boxen schlafen bei Stille ein und verschlucken sonst den Anfang, beim Songraten also alles.
 let rauschen = null;
+
+// Muss direkt in einem Klick oder Tastendruck laufen
+export function entsperreTon() {
+  const c = kontext();
+  if (c.state !== "running") c.resume().catch(() => {});
+  if (rauschen) return;
+  const buf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() - 0.5) * 4e-4;
+  rauschen = c.createBufferSource();
+  rauschen.buffer = buf;
+  rauschen.loop = true;
+  rauschen.connect(c.destination);
+  rauschen.start();
+}
+
 export function haltTonBereit() {
   // iPhone und iPad: Ton auch dann, wenn der Stummschalter an ist
   try {
     if (navigator.audioSession) navigator.audioSession.type = "playback";
   } catch (e) {}
-  const los = () => {
-    const c = kontext();
-    if (c.state !== "running") c.resume().catch(() => {});
-    if (rauschen) return;
-    const buf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() - 0.5) * 4e-4;
-    rauschen = c.createBufferSource();
-    rauschen.buffer = buf;
-    rauschen.loop = true;
-    rauschen.connect(c.destination);
-    rauschen.start();
-  };
-  for (const e of ["pointerdown", "touchend", "keydown"]) addEventListener(e, los, { capture: true, passive: true });
+  for (const e of ["pointerdown", "touchend", "keydown"])
+    addEventListener(e, entsperreTon, { capture: true, passive: true });
 }
 
 // Zwei Takte Schlagzeug zum Prüfen der Lautstärke, ohne fremden Server. Ergebnis: true = Ton läuft
