@@ -155,6 +155,8 @@
       })
         .subscribe(status => { if (status === "SUBSCRIBED") wahl.frage(); });
       setInterval(wahl.nachfassen, 3000);
+      // „Alle da“ kann im Funkloch verloren gehen: solange der Startknopf fehlt, ab und zu nachfragen
+      setInterval(() => { if (startButton.style.display === "none" && !leitetWeiter) wahl.frage(); }, 7000);
       startButton.onclick = () => {
         startButton.disabled = true;
         setTimeout(() => { startButton.disabled = false; }, 3000);

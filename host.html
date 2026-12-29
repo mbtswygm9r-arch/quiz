@@ -457,15 +457,19 @@ const neu=await neueLobby();
 await Promise.race([controlChannel?.send({type:"broadcast",event:"control",payload:{action:"neu"}}),new Promise(r=>setTimeout(r,800))]);
 const{data:alle}=await supabase.from("players").select("*").eq("lobby_id",lobby.id);
 for(const p of alle||[])if(figuren[p.id])stamm[p.user_id]=figuren[p.id];
+const alteKanaele=[...supabase.getChannels()];
 raeumeAuf();
 lobby=neu;localStorage.setItem("quiz_host_lobby",JSON.stringify({code:neu.code,schritt:"code",spieler:spielerzahl,figuren:{},stamm}));
-showLobby();show("end",false);show("lobby");subscribe();loadPool();setStatus("Lobby bereit","success");
+showLobby();show("end",false);show("lobby");subscribe();loadPool();
+// erst jetzt abmelden: Ohne einen offenen Kanal schließt die Bibliothek die Verbindung, auch für die neuen
+for(const k of alteKanaele)supabase.removeChannel(k);
+setStatus("Lobby bereit","success");
 }catch(e){setStatus("Fehler: "+fehlertext(e),"error")}
 finally{erstellt=false;$("nochmalSpielen").disabled=false}
 }
 // Alles vergessen, was zum letzten Spiel gehört
 function raeumeAuf(){
-[questionTimer,nextTimer,wechsel].forEach(clearInterval);clearTimeout(versuch);stopMedia();supabase.removeAllChannels();
+[questionTimer,nextTimer,wechsel].forEach(clearInterval);clearTimeout(versuch);stopMedia();
 round=currentQ=zeit=shownRoundId=gezeigt=controlChannel=null;questionNo=0;leistenBild="";
 paused=revealing=stepping=advancing=ausgewertet=spielerDa=bereit=false;
 mitspieler=[];figuren={};fertigeSpieler=new Set();fehlRunde=null;fehlversuche=ausfaelle=0;figurVonName.clear();gezeigtePosen.clear();
