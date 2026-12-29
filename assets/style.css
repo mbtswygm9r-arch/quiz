@@ -360,7 +360,7 @@ body.tv{display:flow-root}
 .tv .sitze .state{position:absolute;top:-.75em;right:-.35em;display:grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;background:var(--ink);color:var(--ok);font-weight:900;font-size:1.3em;transform:scale(0);transition:transform .3s cubic-bezier(.2,1.6,.4,1)}
 .tv .sitze .done{background:var(--ok)}
 .tv .sitze .done .state{transform:none}
-.tv .ausguck{position:absolute;left:0;right:0;bottom:100%;height:var(--sitz);margin-bottom:-.6vh;z-index:-1;overflow:hidden;pointer-events:none}
+.tv .ausguck{position:absolute;left:-.4vw;right:-.4vw;bottom:100%;height:var(--sitz);margin-bottom:-.6vh;z-index:-1;overflow:hidden;pointer-events:none}
 .tv .q-couch{z-index:0}
 .tv .ausguck .figur{left:calc(50% - var(--w)*var(--px)/2);top:calc((var(--y) - 528)*var(--px));width:calc(var(--w)*var(--px))}
 .tv .ausguck .figur:not(.da){animation:none}
@@ -377,6 +377,15 @@ body.tv{display:flow-root}
 .tv .antwort.richtig{background:var(--ok)}
 .tv .antwort.falsch .icon{color:var(--rot)}
 .tv .antwort.offen{background:#d9cbb4}
+
+/* ab fünf Leuten schmale Schilder: alles untereinander */
+.tv .sitze:has(>:nth-child(5)){gap:.7vw}
+.tv .sitze:has(>:nth-child(5))>*{padding:.3em .5em;font-size:1.15vw}
+.tv .sitze:has(>:nth-child(5)) :is(b,.was){grid-column:1/-1}
+.tv .sitze:has(>:nth-child(5)) .was{display:block;white-space:nowrap;text-overflow:ellipsis}
+.tv .sitze:has(>:nth-child(5)) .icon{grid-column:1;grid-row:3;text-align:left;font-size:1.3em}
+.tv .sitze:has(>:nth-child(5)) .gesamt{grid-row:3}
+.tv #playerStatus:has(>:nth-child(5)) :is(b,.pts){grid-column:1/-1;font-size:1.35em;line-height:1.15}
 
 /* Steuerung: klein auf der Couch, damit der Blick auf der Frage bleibt */
 .tv .controls{display:flex;align-items:center;gap:.8em;justify-content:flex-end;margin-top:1.5vh}
