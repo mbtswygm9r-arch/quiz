@@ -1,6 +1,6 @@
 import{POSEN}from"./posen.js";
 // Die zehn Figuren. Größe und Lage je Figur stehen in style.css ([data-figur]).
-export const FIGUREN={a:"Mic",b:"Kette",c:"Zeit",d:"Ohr",e:"Baggy",f:"Vinyl",g:"Cup",h:"Tape",i:"Tag",j:"Bucket"};
+export const FIGUREN={a:"Stuntman Mic",b:"Xatar seine Kette",c:"FLAAAVOR FLAAAAVE",d:"Samy Delauscher",e:"Baggy Smalls",f:"Rille",g:"Kool Saftas",h:"2Tape Shakur",i:"Krakel-One",j:"Bucket"};
 // Wer nichts wählt, bekommt die nächste freie Figur: erst die Standardcrew, dann der Rest
 export const REIHENFOLGE=["a","b","i","j","c","d","e","f","g","h"];
 export const bild=(figur,seite)=>`assets/bilder/figur-${figur}-${seite}.webp`;
@@ -53,14 +53,17 @@ export function figurenwahl(box,kanal,spielerId){
 let stand=null,wunsch=null;
 const sende=payload=>kanal.send({type:"broadcast",event:"control",payload});
 const knoepfe=Object.entries(FIGUREN).map(([id,name])=>{
-const b=document.createElement("button"),img=document.createElement("img"),text=document.createElement("span");
-b.type="button";b.dataset.figur=id;b.disabled=true;img.src=bild(id,"vorn");img.alt="";text.textContent=name;b.append(img,text);
+const b=document.createElement("button"),img=document.createElement("img");
+b.type="button";b.dataset.figur=id;b.disabled=true;img.src=bild(id,"vorn");img.alt="";b.setAttribute("aria-label",name);b.append(img);
 b.onclick=()=>{wunsch=id;zeige();frage()};
 return b;
 });
-box.replaceChildren(...knoepfe);
+// Der Name der eigenen Figur steht groß darunter, für die Kärtchen sind manche zu lang
+const titel=document.createElement("p");titel.className="figuren-name";titel.setAttribute("aria-live","polite");
+box.replaceChildren(...knoepfe,titel);
 function zeige(){
 const meine=wunsch??stand?.[spielerId],weg=new Set(Object.entries(stand??{}).filter(([id])=>id!==spielerId).map(([,f])=>f));
+titel.textContent=FIGUREN[meine]??"";
 for(const b of knoepfe){b.disabled=!stand||weg.has(b.dataset.figur);b.classList.toggle("vergeben",weg.has(b.dataset.figur));b.setAttribute("aria-pressed",b.dataset.figur===meine)}
 }
 function frage(){sende(wunsch?{action:"figur",spieler:spielerId,figur:wunsch}:{action:"figur?"})}
