@@ -170,6 +170,13 @@ async function quiz() {
       await tv.evaluate(() => { window.clips = 0; });
       log('  warte auf automatisches Weiter'); continue; }
     await tv.evaluate(() => { window.clips = 0; });
+    // Weiter geht es auch vom Handy aus
+    if (frage === 2) {
+      const vor = await tv.innerText('#questionNumber');
+      await handys[3].locator('#weiterButton:enabled').click();
+      ok(await tv.waitForFunction(v => document.querySelector('#questionNumber').textContent !== v, vor, { timeout: 10000 }).then(() => true, () => false), 'Nächste Frage vom Handy');
+      continue;
+    }
     await tv.click('#nextButton');
   }
   frage = 0;
