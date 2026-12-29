@@ -26,6 +26,7 @@ function zeigeQr(url) {
 
 function zeigeLobby() {
   $("lobbyCode").textContent = spiel.lobby.code;
+  $("codeInfo").textContent = "Lobby-Code " + spiel.lobby.code;
   const u = new URL("join.html", location.href);
   u.search = "";
   u.searchParams.set("lobby", spiel.lobby.code);

@@ -25,7 +25,7 @@ const SZENARIEN = [
   ...[1, 2, 3, 4].map((n) => ["spiel", "spieldaten", n]),
   ...["schlaf", "pause", "pausestufe", "netz", "netzhandy", "doppelt"].map((s) => ["stoerungen", "spieldaten", s]),
   ...["tvreload", "lobbyweg", "zeitab", "tippen", "beitritt"].map((s) => ["stoerungen", "spieldaten", s]),
-  ...["ausfall", "tontest", "uhr"].map((s) => ["technik", "spieldaten", s]),
+  ...["ausfall", "tontest", "uhr", "platz"].map((s) => ["technik", "spieldaten", s]),
   ["abend", "abend"],
   ...[1, 4].map((n) => ["zeitleiste", "zeitleiste", n]),
   ["erste-antwort", "spieldaten"],

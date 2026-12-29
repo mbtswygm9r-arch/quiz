@@ -38,7 +38,8 @@ async function nameEingeben() {
   await treteBei();
 }
 
-async function treteBei() {
+// uebernehmen: eigenen Platz mit einem anderen Handy oder Browser wieder einnehmen
+async function treteBei({ uebernehmen = false } = {}) {
   const code = $("codeInput").value.toUpperCase().trim();
   const name = localStorage.getItem(NAME_KEY);
   if (!code) return meldeFehler("Bitte Code eingeben.");
@@ -47,13 +48,17 @@ async function treteBei() {
   $("joinStatus").textContent = "Trete Lobby bei …";
   try {
     await meldeAn();
-    const { data, error } = await supabase.rpc("join_lobby", { p_code: code, p_display_name: name });
+    const { data, error } = await supabase.rpc("join_lobby", {
+      p_code: code,
+      p_display_name: name,
+      p_uebernehmen: uebernehmen,
+    });
     if (error) throw error;
     zeigeWarteraum({ id: data[0].lobby_id, code });
   } catch (e) {
     console.warn("Beitritt fehlgeschlagen:", e.message);
     $("joinButton").disabled = false;
-    if (/^Den Namen gibt es/.test(e.message)) zurueckZumNamen(e.message);
+    if (/^Den Namen gibt es/.test(e.message)) frageObPlatzinhaber();
     else meldeFehler(`Fehler: ${fehlertext(e)}`);
   }
 }
@@ -63,8 +68,11 @@ function meldeFehler(text) {
   zeigeKarte("joinBox");
 }
 
-function zurueckZumNamen(text) {
-  $("nameStatus").textContent = text;
+// Name vergeben: Vielleicht ist es dieselbe Person mit anderem Handy oder Browser
+function frageObPlatzinhaber() {
+  $("nameStatus").textContent =
+    "Den Namen gibt es hier schon. Bist du das, mit einem anderen Handy oder Browser? Sonst nimm einen anderen Namen.";
+  zeige("platzButton");
   $("joinStatus").textContent = "";
   zeigeKarte("nameBox");
   $("nameButton").disabled = false;
@@ -160,7 +168,16 @@ $("nameButton").onclick = nameEingeben;
 $("nameInput").onkeydown = (e) => {
   if (e.key === "Enter") nameEingeben();
 };
-$("joinButton").onclick = treteBei;
+$("nameInput").oninput = () => {
+  zeige("platzButton", false);
+  $("nameStatus").textContent = "";
+};
+$("platzButton").onclick = () => {
+  zeige("platzButton", false);
+  localStorage.setItem(NAME_KEY, $("nameInput").value.trim());
+  treteBei({ uebernehmen: true });
+};
+$("joinButton").onclick = () => treteBei();
 $("codeInput").onkeydown = (e) => {
   if (e.key === "Enter" && !$("joinButton").disabled) treteBei();
 };

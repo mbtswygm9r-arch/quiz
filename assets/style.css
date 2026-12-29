@@ -751,3 +751,7 @@ textarea{resize:vertical;line-height:1.4}
 .tv #technik{margin:.6em 0 0;font-size:.85em;line-height:1.25;max-width:26em;min-height:2.5em;color:var(--muted)}
 .tv #technik.warnung{color:var(--gold);font-weight:800}
 .tv .ausfall{font-family:var(--display);font-size:1.8em;margin:0;color:var(--gold)}
+
+/* Lobby-Code bleibt während des Spiels sichtbar, zum Nachkommen oder für den Wechsel auf ein anderes Handy */
+.code-info{color:var(--muted);white-space:nowrap;margin-right:auto;align-self:center}
+#endButton:has(+.code-info){margin-right:0}

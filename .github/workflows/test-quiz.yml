@@ -15,6 +15,10 @@ on:
         description: 'Generalprobe mit iPhone- und Firefox-Browsern statt nur Chromium'
         type: boolean
         default: false
+      einzeln:
+        description: 'Generalprobe mit nur einem Quiz, also der Last eines echten Abends'
+        type: boolean
+        default: false
 
 jobs:
   e2e:
@@ -44,6 +48,7 @@ jobs:
         env:
           BUNT: ${{ inputs.bunt && '1' || '' }}
         run: |
+          if [ "${{ inputs.einzeln }}" = true ]; then exec node tests/generalprobe.mjs quiz; fi
           node tests/generalprobe.mjs zeitleiste > zeitleiste.log 2>&1 & z=$!
           TV=1920x1080 TVBROWSER=${{ inputs.bunt && 'webkit' || 'chromium' }} node tests/generalprobe.mjs quiz > gross.log 2>&1 & g=$!
           q=0; node tests/generalprobe.mjs quiz || q=1
