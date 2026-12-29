@@ -90,10 +90,6 @@ label{font-size:.85rem;font-weight:700;color:var(--muted);text-transform:upperca
 .pill{display:inline-flex;align-items:center;gap:.4em;padding:.35em .9em;border-radius:999px;background:var(--surface-2);border:var(--kontur);font-family:var(--display);font-weight:400;font-size:.95rem;letter-spacing:.03em}
 .pill.gold{background:var(--gold);color:var(--gold-ink)}
 
-/* Zeitbalken (Breite per --p 0..1) */
-.timebar{height:18px;border-radius:999px;background:var(--bg-2);border:var(--kontur);overflow:hidden}
-.timebar>i{display:block;height:100%;width:calc(var(--p,1)*100%);background:var(--hot);border-radius:inherit;transition:width 1s linear}
-.timebar.urgent>i{background:var(--bad)}
 
 /* =========================================================
    TV / Host
@@ -269,69 +265,133 @@ body.tv::before{display:none}
 /* Avatar-Kreis mit Initiale */
 .avatar{flex:none;display:inline-grid;place-items:center;width:2em;height:2em;border-radius:50%;border:var(--kontur);font-family:var(--display);color:var(--ink);background:var(--av,var(--gold));font-size:.95em}
 
-/* Frage */
-.tv #quiz{flex:1;display:flex;flex-direction:column;gap:2.2vh}
-.tv .q-head{display:flex;align-items:center;justify-content:space-between;gap:1em}
-.tv .q-head .pill{font-size:1.15em}
-.tv .q-head h2.pill{font-size:1.5em}
-.tv .q-head h2{margin:0}
-.tv .q-head h2 .of{opacity:.6}
-.tv .clock{display:flex;align-items:baseline;gap:.2em;font-family:var(--display);line-height:1}
-.tv #countdown{font-size:clamp(48px,5.5vw,120px);color:var(--gold);min-width:2ch;text-align:right;font-variant-numeric:tabular-nums}
-.tv .clock .unit{font-size:1.4em;color:var(--muted)}
-.tv .clock.urgent #countdown{color:var(--bad);animation:pulse 1s ease-in-out infinite}
-/* Während der Fragen füllt der Fernseher das Bild, drumherum Wand und Boden */
-/* sonst rutscht der Rand des Rahmens aus dem Body und die Seite scrollt ein paar Pixel */
+/* ---------- Während des Spiels ----------
+   Der Fernseher läuft randlos über die ganze Breite, davor sitzt die Runde auf der Couch.
+   Alles unterhalb der Bildfläche ist in vh bemessen, damit es auf 16:9 und 4:3 gleich viel Höhe braucht. */
 body.tv{display:flow-root}
-.tv .shell:has(#quiz:not(.hidden)){position:relative;margin:2.6vh 1.9vw;min-height:calc(100dvh - 5.2vh);padding:1.6vh 2.4vw 2vh;background:var(--bg)}
-/* Logo neben der Uhr statt in eigener Zeile, das lässt der Frage mehr Platz */
-@media (min-width:901px){
-  .tv .shell:has(#quiz:not(.hidden)) .topbar{position:absolute;top:1.6vh;right:13vw;flex-direction:row-reverse;margin:0}
-  .tv .shell:has(#quiz:not(.hidden)) .version,.tv .shell:has(#quiz:not(.hidden) #reveal:not(.hidden)) .brand{display:none}
-}
-.tv #questionText{font-family:var(--display);text-transform:none;font-size:clamp(32px,3.9vw,90px);line-height:1.15;margin:0;max-width:30ch;letter-spacing:.01em}
-.tv .q-stage{flex:1;display:flex;flex-direction:column;justify-content:center;gap:2vh}
-.tv #media:empty{display:none}
-.tv #media audio{width:min(900px,100%);height:56px;filter:invert(1) hue-rotate(180deg)}
-.tv #media iframe{width:min(70vw,110vh);aspect-ratio:16/9;border:0;border-radius:18px;box-shadow:0 0 0 5px var(--ink),0 10px 0 5px var(--ink)}
-.tv #media:has(audio)::before{content:"♫ Hör genau hin";display:block;font-family:var(--display);color:var(--hot);font-size:1.4em;margin-bottom:.4em;letter-spacing:.05em}
+.tv .shell:has(#quiz:not(.hidden)){position:relative;padding:0;background:var(--creme)}
+.tv .shell:has(#quiz:not(.hidden)) main{flex:1;display:flex;flex-direction:column}
+.tv .shell:has(#quiz:not(.hidden)) .topbar{position:absolute;z-index:2;top:2.2vh;left:2.4vw;margin:0}
+.tv .shell:has(#quiz:not(.hidden)) .brand img{height:10vh}
+.tv .shell:has(#quiz:not(.hidden)) .version{display:none}
+/* Fehlermeldung als Band oben in der Mitte */
+.tv .shell:has(#quiz:not(.hidden)) #status.error{position:fixed;z-index:5;top:1.4vh;left:50%;transform:translateX(-50%);max-width:46vw;padding:.4em 1em;border:var(--kontur);border-radius:.5em;background:var(--rot);color:#fff;font-weight:800;text-align:center}
+.tv #quiz{flex:1;display:flex;flex-direction:column}
+.tv .q-tv{position:relative;flex:1;display:flex;flex-direction:column;gap:1vh;padding:2vh 2.4vw 2.4vh;background:repeating-radial-gradient(circle at 50% 118%,#0a3836 0,#0a3836 5.4vh,#0d4240 5.4vh,#0d4240 10.8vh)}
+/* Kopfzeile: Logo, Aufkleber, Schallplatte als Uhr */
+.tv .q-head{display:flex;align-items:center;justify-content:space-between;gap:1em;height:11.4vh;padding-left:18vh}
+.tv .q-tags{display:flex;flex-wrap:wrap;align-items:center;gap:.7em}
+.tv .q-head .pill{padding:.34em .8em;border-radius:.4em;background:var(--creme);color:var(--ink);box-shadow:0 .2em 0 var(--ink);font-size:1.25em;line-height:1.1}
+.tv .q-head h2.pill{margin:0;background:var(--gold);font-size:1.6em}
+.tv .q-head h2 .of{opacity:.55}
+.tv .q-head #artInfo{background:var(--hot)}
+.tv .q-head #levelInfo{border-color:var(--ink);background:var(--lv,var(--creme));color:var(--ink)}
+.tv .clock{position:relative;flex:none;display:grid;place-items:center;width:12.4vh;height:12.4vh;border-radius:50%;background:var(--ink)}
+.tv .timebar{position:absolute;top:0;right:0;bottom:0;left:0;border-radius:50%;background:conic-gradient(var(--gold) calc(var(--p,1)*360deg),#2b2622 0)}
+.tv .timebar::before,.tv .timebar::after{content:"";position:absolute;border-radius:50%}
+.tv .timebar::before{top:1.1vh;right:1.1vh;bottom:1.1vh;left:1.1vh;background:repeating-radial-gradient(circle,#0d0a08 0,#0d0a08 .28vh,#2a2521 .28vh,#2a2521 .42vh)}
+.tv .timebar::after{top:2.3vh;right:2.3vh;bottom:2.3vh;left:2.3vh;background:var(--creme)}
+.tv #countdown{position:relative;font-family:var(--display);font-size:5.4vh;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums}
+.tv .timebar.urgent{background:conic-gradient(var(--rot) calc(var(--p,1)*360deg),#2b2622 0)}
+.tv .timebar.urgent::after{background:var(--rot)}
+.tv .clock.urgent #countdown{color:#fff;animation:pulse 1s ease-in-out infinite}
 
-.tv #playerStatus{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.8em}
-.tv #playerStatus li{display:flex;align-items:center;gap:.6em;padding:.45em 1em .45em .5em;border-radius:999px;background:var(--surface);border:var(--kontur);box-shadow:0 4px 0 var(--ink);font-weight:800;font-size:1.1em;transition:border-color .2s,background .2s}
-.tv #playerStatus li .pts{color:var(--muted);font-weight:700}
-.tv #playerStatus li .state{font-size:1.1em}
-.tv #playerStatus li.done{border-color:var(--ok);background:#1d4a38}
+/* Bühne: die Frage steht auf einer Plattenhülle */
+.tv .q-stage{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1.9vh;text-align:center}
+.tv .q-stage>*{flex:none}
+.tv #questionText{max-width:100%;margin:0;padding:.42em .8em .46em;border:.09em solid var(--ink);border-radius:.32em;background:var(--creme);box-shadow:0 .16em 0 var(--ink);color:var(--ink);font-family:var(--display);font-size:clamp(32px,3.7vw,84px);line-height:1.14;letter-spacing:.01em;text-wrap:balance}
+.tv .q-stage #zitatFrage{margin:0;color:var(--gold);font-family:var(--display);font-size:1.7em;letter-spacing:.03em;text-transform:none}
+.tv .q-stage .regel{margin:0;color:var(--creme);font-weight:700;font-size:1.2em}
+.tv #media:empty{display:none}
+.tv #media iframe{width:min(70vw,110vh);aspect-ratio:16/9;border:0;border-radius:18px}
+.tv .q-image{border:.5vh solid var(--creme);border-radius:1.2vh;box-shadow:0 0 0 .4vh var(--ink)}
+/* Antworten zum Mitlesen, Buchstaben und Farben wie auf den Handys */
+.tv .auswahl{align-self:stretch}
+.tv .auswahl li{--opt:var(--a);display:flex;align-items:center;gap:.6em;min-width:0;padding:.42em .6em;border:.1em solid var(--ink);border-radius:.4em;background:var(--opt);box-shadow:0 .16em 0 var(--ink);color:var(--ink);font-family:var(--display);font-size:clamp(24px,2.35vw,54px);line-height:1.12;text-align:left}
+.tv .auswahl b{flex:none;display:grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;background:var(--ink);color:var(--opt);font-weight:400}
+/* Musik: links dreht sich die Platte, rechts tanzen die Balken */
+.tv .clip{display:flex;flex-direction:column;align-items:center;gap:1.2vh}
+.tv .clip-text{color:var(--gold);font-family:var(--display);font-size:1.7em;line-height:1.1;letter-spacing:.03em}
+.tv .clip .eq{height:12vh;gap:1vh;align-items:flex-end;margin:0}
+.tv .clip-text{margin:0}
+.tv .clip.song{flex-direction:row;gap:2.4vw}
+.tv .clip.song::before{content:"";width:19vh;height:19vh;border:.5vh solid var(--ink);border-radius:50%;background:radial-gradient(circle,var(--ink) 0,var(--ink) .7vh,var(--gold) .8vh,var(--gold) 3.6vh,transparent 3.7vh),linear-gradient(35deg,transparent 44%,rgba(252,235,211,.3) 50%,transparent 56%),repeating-radial-gradient(circle,#0d0a08 0,#0d0a08 .5vh,#35302a .5vh,#35302a .75vh);animation:platte 1.8s linear infinite}
+.tv .pausiert .clip :is(.eq i,.seg i),.tv .pausiert .clip::before{animation-play-state:paused}
+@keyframes platte{to{transform:rotate(360deg)}}
+.tv .clip .eq i{width:2vh;border:.3vh solid var(--ink);border-radius:.6vh}
+/* Songraten: vier Platten, jede größer als die letzte; das Etikett wächst, solange der Ausschnitt läuft */
+.tv .clip-bar{display:flex;align-items:center;justify-content:center;gap:3vw}
+.tv .clip-bar .seg{--gr:11.5vh;position:relative;display:grid;place-items:center;flex:none;width:var(--gr);height:var(--gr);border:.5vh solid var(--ink);border-radius:50%;overflow:hidden;background:repeating-radial-gradient(circle,#0d0a08 0,#0d0a08 .5vh,#35302a .5vh,#35302a .75vh);color:var(--ink);font-family:var(--display);font-size:2.5vh}
+.tv .clip-bar .seg:nth-child(2){--gr:14vh}
+.tv .clip-bar .seg:nth-child(3){--gr:16.5vh}
+.tv .clip-bar .seg:nth-child(4){--gr:19vh}
+.tv .clip-bar .seg::before{content:"";position:absolute;width:7.6vh;height:7.6vh;border-radius:50%;background:#a79f8d}
+.tv .clip-bar .seg span{position:relative}
+.tv .clip-bar .seg i{position:absolute;top:0;right:0;bottom:0;left:0;border-radius:50%;background:var(--hot);transform:scale(0)}
+.tv .clip-bar .seg.frei::before{background:var(--creme)}
+.tv .clip-bar .seg.jetzt{border-color:var(--gold)}
+.tv .clip-bar .seg.jetzt::before{background:var(--gold)}
+.tv .clip-bar .seg.laeuft i{animation:clip var(--dur,1s) linear forwards}
+@keyframes clip{from{transform:scale(.3)}to{transform:scale(1)}}
+.tv .q-stage:has(.q-image) #questionText{font-size:clamp(28px,2.7vw,62px)}
+.tv .q-stage button{font-size:1.05em}
+.tv .q-stage:has(#reveal:not(.hidden)) .pixelbild{height:22vh;max-height:22vh}
 
 /* Auflösung */
-.tv #reveal{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2vw;align-items:start}
-.tv #correctAnswer{grid-column:1/-1;padding:.6em .9em;border-radius:18px;border:4px solid var(--ink);box-shadow:0 7px 0 var(--ink);background:var(--ok);color:#04200f;font-family:var(--display);font-size:clamp(28px,min(2.7vw,4.8vh),64px);line-height:1.1;animation:slam .45s cubic-bezier(.2,1.5,.4,1)}
-.tv #correctAnswer small{display:block;font-family:var(--body);font-weight:800;font-size:.32em;letter-spacing:.2em;opacity:.75}
-.tv #answers{display:grid;grid-template-columns:repeat(auto-fill,minmax(16em,1fr));gap:.7em;grid-column:1/-1}
-/* Name über der Antwort: lange Namen drücken sie sonst auf einen Buchstaben je Zeile zusammen */
-.tv .antwort{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:0 .6em;text-align:left;padding:.7em 1em;border-radius:14px;background:var(--surface);border:3px solid var(--line);font-size:1.1em}
-.tv .antwort b{font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tv .antwort :is(.avatar,.icon){grid-row:1/3}
-.tv .antwort .icon{grid-column:3}
-.tv .antwort .was{grid-column:2;font-size:.88em;color:var(--muted);overflow-wrap:anywhere}
-.tv .antwort .icon{font-weight:900;font-size:1.3em}
-.tv .antwort.richtig{border-color:var(--ok);background:var(--ok-bg);color:var(--text)}
-.tv .antwort.richtig .icon{color:var(--ok)}
-.tv .antwort.falsch{border-color:rgba(255,111,94,.6);background:var(--bad-bg);color:var(--text)}
-.tv .antwort.falsch .icon{color:var(--bad)}
-.tv .antwort.offen{opacity:.6}
-.tv #nextIn{grid-column:2;text-align:right;margin:0;color:var(--muted);font-weight:700}
+.tv #reveal{align-self:stretch;display:flex;flex-direction:column;align-items:center;gap:2vh}
+.tv .q-stage:has(#reveal:not(.hidden)) #questionText{padding:0;border:0;background:none;box-shadow:none;color:var(--creme);font-size:clamp(26px,2.5vw,58px)}
+.tv #correctAnswer{max-width:100%;padding:.34em .9em .42em;border:.09em solid var(--ink);border-radius:.32em;box-shadow:0 .16em 0 var(--ink);background:var(--gold);color:var(--ink);font-family:var(--display);font-size:clamp(36px,4.6vw,104px);line-height:1.08;overflow-wrap:anywhere;animation:slam .45s cubic-bezier(.2,1.5,.4,1)}
+.tv #correctAnswer small{display:block;font-family:var(--display);font-size:.36em;letter-spacing:.03em;opacity:.75}
+.tv #nextIn,.tv #korrekturHint{margin:0;color:var(--creme);font-weight:700;font-size:1.15em}
+.tv #korrekturHint{opacity:.8;font-size:.9em}
 
-/* Auflösung: Die Antwortkarte ist die Couch. 310 px der Bühne (Kopf bis Couchkante) sind hier 7.4em hoch. */
-.tv .antwort{position:relative;margin-top:7.4em}
-.tv [data-figuren=an] .antwort:has(.figur){border-top-left-radius:0;border-top-right-radius:0}
-.tv .antwort:not(:has(.figur)),.tv [data-figuren=aus] .antwort{margin-top:0}
-.tv .ausguck{position:absolute;left:0;right:0;bottom:100%;height:7.4em;overflow:hidden;pointer-events:none;background:var(--creme);border-radius:14px 14px 0 0}
-.tv [data-figuren=aus] .ausguck{display:none}
-.tv .ausguck .figur{--px:.0239em;left:calc(50% - var(--w)*var(--px)/2);top:calc((var(--y) - 528)*var(--px));width:calc(var(--w)*var(--px))}
+/* Die Runde auf der Couch: Figuren stehen bis zur Lehne (310 px der Bühne), davor hängen die Schilder.
+   Das Couchbild ist dasselbe wie in der Lobby, seine Lehne beginnt bei 395 von 1536. */
+.tv .q-couch{--px:.06vh;--sitz:18.6vh;position:relative;padding:1.6vh 7.5vw 1.2vh;border-top:.6vh solid var(--ink);
+  background:url("bilder/sofa.webp") center calc(1.6vh + var(--sitz) - 28.2vw)/109.6vw auto no-repeat,linear-gradient(var(--hot) 1vh,var(--gold) 0,var(--gold) 2vh,var(--creme) 0)}
+.tv .zeit .q-couch{--sitz:2.4vh;padding-top:5vh}
+.tv .sitze{list-style:none;margin:0;padding:0;display:flex;justify-content:center;gap:1.2vw}
+.tv .sitze:empty{display:none}
+.tv .sitze>*{position:relative;flex:1 1 0;min-width:0;max-width:24vw;margin-top:calc(var(--sitz) - 1vh);display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;align-items:center;gap:0 .5em;min-height:9vh;padding:.3em .7em;border:.4vh solid var(--ink);border-radius:1.2vh;background:var(--creme);box-shadow:0 .7vh 0 var(--ink);color:var(--ink);font-family:var(--body);font-size:1em;line-height:1.2;text-align:left;letter-spacing:0}
+.tv .sitze b{font-family:var(--display);font-weight:400;font-size:1.4em;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tv #playerStatus b{font-size:1.6em}
+.tv .sitze .pts{font-family:var(--display);font-size:1.6em;color:#a8380c;white-space:nowrap}
+.tv .sitze .done .pts{color:var(--ink)}
+.tv .sitze .state{position:absolute;top:-.75em;right:-.35em;display:grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;background:var(--ink);color:var(--ok);font-weight:900;font-size:1.3em;transform:scale(0);transition:transform .3s cubic-bezier(.2,1.6,.4,1)}
+.tv .sitze .done{background:var(--ok)}
+.tv .sitze .done .state{transform:none}
+.tv .ausguck{position:absolute;left:-.4vw;right:-.4vw;bottom:100%;height:var(--sitz);margin-bottom:-.6vh;z-index:-1;overflow:hidden;pointer-events:none}
+.tv .q-couch{z-index:0}
+.tv .ausguck .figur{left:calc(50% - var(--w)*var(--px)/2);top:calc((var(--y) - 528)*var(--px));width:calc(var(--w)*var(--px));height:calc(var(--w)*var(--px)*1.5)}
+.tv .ausguck .figur:not(.da){animation:none}
+/* Bei der Auflösung wird aus dem Namensschild die Antwortkarte */
+.tv #quiz:has(#reveal.hidden) #answers{display:none}
+.tv .antwort .avatar{display:none}
+.tv .antwort .icon{grid-column:2;grid-row:1;font-family:var(--display);font-size:1.5em;line-height:1;text-align:right}
+.tv .antwort .was{grid-column:1;font-weight:700;font-size:1.02em;line-height:1.15;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tv .antwort .gesamt{font-size:1.02em;grid-column:2;grid-row:2;font-weight:800;white-space:nowrap;text-align:right}
+.tv button.antwort{width:auto;cursor:pointer}
+.tv button.antwort:hover{filter:brightness(1.05)}
+.tv button.antwort:active{transform:scale(.98)}
+.tv .antwort.korrigiert .was::after{content:" · korrigiert"}
+.tv .antwort.richtig{background:var(--ok)}
+.tv .antwort.falsch .icon{color:var(--rot)}
+.tv .antwort.offen{background:#d9cbb4}
 
-/* Steuerung: dezent am unteren Rand, damit der TV-Fokus auf der Frage bleibt */
-.tv .controls{display:flex;gap:.8em;justify-content:flex-end;padding-top:1vh}
-.tv .controls button{font-size:.85em;padding:.6em 1.1em}
+/* ab fünf Leuten schmale Schilder: alles untereinander */
+.tv .sitze:has(.sitz:nth-child(5)){gap:.7vw}
+.tv .sitze:has(.sitz:nth-child(5))>*{padding:.3em .5em;font-size:1.15vw}
+.tv .sitze:has(.sitz:nth-child(5)) :is(b,.was){grid-column:1/-1}
+.tv .sitze:has(.sitz:nth-child(5)) .was{display:block;white-space:nowrap;text-overflow:ellipsis}
+.tv .sitze:has(.sitz:nth-child(5)) .icon{grid-column:1;grid-row:3;text-align:left;font-size:1.3em}
+.tv .sitze:has(.sitz:nth-child(5)) .gesamt{grid-row:3}
+.tv #playerStatus:has(.sitz:nth-child(5)) :is(b,.pts){grid-column:1/-1;font-size:1.35em;line-height:1.15}
+
+/* Steuerung: klein auf der Couch, damit der Blick auf der Frage bleibt */
+.tv .controls{display:flex;align-items:center;gap:.8em;justify-content:flex-end;margin-top:1.5vh}
+.tv .controls button{padding:.4em .9em;border:2px solid var(--ink);border-radius:.5em;background:none;box-shadow:none;color:var(--ink);font-size:.85em}
+.tv .controls .code-info{color:var(--ink);font-weight:700;font-size:.9em}
+.tv .controls #endButton{margin-right:0;border-color:transparent}
 
 /* Endstand auf dem Fernseher, davor sitzt die Runde */
 .tv .endstand{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5em;text-align:center}
@@ -434,10 +494,10 @@ body.phone{font-size:17px}
 .phone .zeitleiste .karte{display:flex;align-items:center;gap:14px;padding:7px 14px;border-radius:14px;background:var(--surface);border:2px solid var(--line);font-weight:700;line-height:1.2;overflow-wrap:anywhere}
 .phone .zeitleiste .karte b{flex:none;font-family:var(--display);font-weight:400;font-size:1.35rem;color:var(--gold)}
 .phone .zeitleiste .karte small{display:block;font-weight:600;color:var(--muted)}
-.tv .zeitleiste{display:flex;gap:1.2em}
-.tv .zeitleiste .karte{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:.1em;padding:.7em 1em;border-radius:16px;background:var(--surface-2);border:var(--kontur);box-shadow:0 5px 0 var(--ink);font-weight:800;font-size:1.15em;line-height:1.2;overflow-wrap:anywhere}
-.tv .zeitleiste .karte b{font-family:var(--display);font-weight:400;font-size:1.9em;line-height:1;color:var(--gold)}
-.tv .zeitleiste .karte small{font-size:.85em;color:var(--muted)}
+.tv .zeitleiste{display:flex;justify-content:center;gap:1.2em;width:86vw}
+.tv .zeitleiste .karte{flex:1 1 0;max-width:24vw;min-width:0;display:flex;flex-direction:column;gap:.1em;padding:.5em .8em;border-radius:.5em;background:var(--creme);color:var(--ink);border:.4vh solid var(--ink);box-shadow:0 .7vh 0 var(--ink);font-weight:800;font-size:1.25em;line-height:1.2;overflow-wrap:anywhere}
+.tv .zeitleiste .karte b{font-family:var(--display);font-weight:400;font-size:1.9em;line-height:1;color:#a8380c}
+.tv .zeitleiste .karte small{font-size:.85em;opacity:.75}
 .tv .zeitleiste .karte.neu{background:var(--ok);color:#03261a;animation:slam .45s cubic-bezier(.2,1.5,.4,1)}
 .tv .zeitleiste .karte.neu b,.tv .zeitleiste .karte.neu small{color:inherit}
 /* Modus Zeitleiste: am TV eine Reihe je Spieler, auf dem Handy die eigenen Karten */
@@ -456,8 +516,6 @@ body.phone{font-size:17px}
 .tv .leisten .zahl.vorn{color:var(--gold)}
 .tv .leisten .daneben{color:var(--bad);margin-left:.4em}
 .tv .leisten:has(li:nth-child(5)) li{font-size:.92em;padding:.2em .8em}
-.tv .clip.song .eq{justify-content:flex-start;margin-bottom:0}
-.tv .zeit #replayButton{align-self:flex-start}
 /* ab fünf Leuten Platz sparen, damit alle Reihen auf den Fernseher passen */
 .tv .zeit:has(.leisten li:nth-child(5)) .eq,.tv .zeit:has(.leisten li:nth-child(5)):has(#reveal:not(.hidden)) #questionText{display:none}
 .tv .song-karte{display:flex;align-items:center;gap:.7em}
@@ -496,6 +554,7 @@ body.phone{font-size:17px}
 .phone .figurenwahl button{display:flex;flex-direction:column;align-items:center;padding:6px 2px 5px;border-radius:12px;background:var(--creme);font-size:min(.8rem,3.4vw);line-height:1.2;box-shadow:none;transform:none}
 .phone .figurenwahl img{display:block;width:100%;aspect-ratio:2/3;pointer-events:none}
 .phone .figurenwahl button[aria-pressed=true]{background:var(--gold);box-shadow:0 0 0 3px var(--creme)}
+.phone .figuren-name{grid-column:1/-1;min-height:1.2em;margin:4px 0 0;font-family:var(--display);font-size:1.6rem;line-height:1.2;color:var(--gold)}
 .phone .figurenwahl button:disabled{opacity:1}
 .phone .figurenwahl button.vergeben{background:var(--surface-2);color:var(--muted)}
 .phone .figurenwahl button.vergeben img{opacity:.25}
@@ -564,11 +623,10 @@ body.admin{font-size:16px}
 .hidden-player{position:absolute!important;width:1px!important;height:1px!important;opacity:0;pointer-events:none}
 .tv #media:has(.hidden-player)::before{content:"♫ Hör genau hin";display:block;font-family:var(--display);color:var(--hot);font-size:1.4em;margin-bottom:.4em;letter-spacing:.05em}
 /* In der Auflösung macht das Bild Platz für Lösung und Antworten */
-.tv .q-stage:has(#reveal:not(.hidden)) .q-image{max-height:10vh}
+.tv .q-stage:has(#reveal:not(.hidden)) .q-image{max-height:22vh}
 /* verpixelte Bilder groß zeigen, in der Auflösung scharf und noch gut erkennbar */
-.tv .pixelbild{height:41vh;max-height:41vh;width:auto}
+.tv .pixelbild{height:34vh;max-height:34vh;width:auto}
 .tv .q-stage:has(#reveal:not(.hidden)):has(.pixelbild) #questionText{display:none}
-.tv .q-stage:has(#reveal:not(.hidden)) .pixelbild{height:18vh;max-height:18vh}
 .tv .q-stage:has(#reveal:not(.hidden)) #questionText{max-width:none;font-size:clamp(26px,min(2.9vw,5.2vh),68px)}
 .tv #replayButton{display:block;margin:.6em auto 0}
 .phone .text-answer{display:flex;flex-direction:column;gap:10px}
@@ -587,28 +645,13 @@ textarea{resize:vertical;line-height:1.4}
 .admin .vorschau.hidden{display:none}
 .admin #probehoeren{margin-bottom:16px}
 /* Etappe 5: Korrektur per Klick, Platz in der Spielerleiste */
-.tv button.antwort{letter-spacing:0;box-shadow:none;transform:none;padding:.7em 1em;font:inherit;font-size:1.1em;color:inherit;text-align:left;cursor:pointer;width:100%}
-.tv button.antwort:hover{filter:brightness(1.15)}
-.tv button.antwort:active{box-shadow:none;transform:scale(.98)}
-.tv .antwort.korrigiert .was::after{content:" · korrigiert";color:var(--gold);font-weight:700}
 .tv #korrekturHint{grid-column:1;margin:0;color:var(--muted);font-size:.9em}
-.tv #playerStatus li .rank{font-family:var(--display);color:var(--gold);min-width:1.2em;text-align:right}
 .phone .stand{margin:12px 0 0;color:var(--muted);font-weight:700}
 .phone .meine-statistik{list-style:none;margin:16px 0;padding:0;display:grid;gap:8px}
 .phone .meine-statistik li{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:12px;background:var(--bg);text-align:left}
 .phone .meine-statistik b{text-align:right}
 
 /* Songraten ab 0,5 s */
-.tv .clip-text{font-family:var(--display);color:var(--hot);font-size:1.4em;margin-bottom:.6em;letter-spacing:.05em}
-.tv .clip-bar{display:grid;grid-template-columns:1.4fr 2fr 3.2fr 4.4fr;gap:.35em}
-.tv .clip-bar .seg{position:relative;height:3.2em;border-radius:12px;border:var(--kontur);background:var(--surface-2);overflow:hidden;display:grid;place-items:center;font-weight:800;color:var(--muted)}
-.tv .clip-bar .seg span{position:relative}
-.tv .clip-bar .seg i{position:absolute;inset:0;background:var(--gold);transform:scaleX(0);transform-origin:left}
-.tv .clip-bar .seg.frei{background:rgba(252,177,22,.22);color:var(--gold)}
-.tv .clip-bar .seg.jetzt{box-shadow:inset 0 0 0 3px var(--gold);color:var(--text)}
-.tv .clip-bar .seg.laeuft span{color:#fff;mix-blend-mode:difference}
-.tv .clip-bar .seg.laeuft i{animation:clip var(--dur,1s) linear forwards}
-@keyframes clip{to{transform:scaleX(1)}}
 .phone .stufen-knoepfe{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .phone .stufen-knoepfe.hidden{display:none}
 .phone .vorschlaege{display:grid;gap:6px}
@@ -656,7 +699,6 @@ textarea{resize:vertical;line-height:1.4}
 /* Rapzitate */
 #questionText.zitat::before{content:"„"}
 #questionText.zitat::after{content:"“"}
-.tv #questionText.zitat{color:var(--gold)}
 .phone #zitatFrage{margin:4px 0 0}
 .admin .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:0 12px}
 @media (max-width:640px){.admin .grid3{grid-template-columns:1fr}}
@@ -679,39 +721,26 @@ textarea{resize:vertical;line-height:1.4}
    ========================================================= */
 /* Antworten zum Mitlesen, Buchstaben und Farben wie auf den Handys */
 .tv .auswahl{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:1.6vh 1.2vw}
-.tv .auswahl li{--opt:var(--a);display:flex;align-items:center;gap:.6em;min-width:0;padding:.45em .7em;border-radius:.55em;background:var(--opt);color:var(--ink);font-family:var(--display);font-size:clamp(22px,2vw,46px);line-height:1.15}
 .tv .auswahl li:nth-child(4n+2){--opt:var(--b)}
 .tv .auswahl li:nth-child(4n+3){--opt:var(--c)}
 .tv .auswahl li:nth-child(4n+4){--opt:var(--d)}
-.tv .auswahl b{flex:none;display:grid;place-items:center;width:1.6em;height:1.6em;border-radius:.35em;background:var(--ink);color:var(--opt);font-weight:400}
 .tv .auswahl span{min-width:0;overflow-wrap:anywhere}
-/* Bild links, Antworten rechts daneben: so bleibt das Bild groß */
-.tv .q-stage:has(.q-image):has(#auswahl:not(.hidden)){display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;align-items:center;gap:2.4vh 3vw}
-.tv .q-stage:has(.q-image):has(#auswahl:not(.hidden))>*{grid-column:1/-1}
-.tv .q-stage:has(.q-image) #auswahl:not(.hidden){grid-column:2;grid-template-columns:1fr}
-.tv .q-stage:has(.q-image):has(#auswahl:not(.hidden)) #media{grid-column:1}
-.tv .q-stage:has(#auswahl:not(.hidden)) .q-image{max-width:44vw;height:auto;max-height:50vh}
-.tv .q-stage:has(#auswahl:not(.hidden)) .pixelbild{height:50vh;width:auto}
-.tv .regel{margin:0;color:var(--muted);font-weight:700;font-size:1.15em}
+/* Bild links über die ganze Höhe, rechts daneben Frage und Antworten */
+.tv .q-stage:has(.q-image):has(#auswahl:not(.hidden)){display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;align-items:center;gap:1.9vh 2.6vw}
+.tv .q-stage:has(.q-image):has(#auswahl:not(.hidden))>*{grid-column:2}
+.tv .q-stage:has(.q-image) #auswahl:not(.hidden){grid-template-columns:1fr}
+.tv .q-stage:has(.q-image):has(#auswahl:not(.hidden)) #media{grid-column:1;grid-row:1/4}
+.tv .q-stage:has(#auswahl:not(.hidden)) .q-image{max-width:38vw;height:auto;max-height:44vh}
+.tv .q-stage:has(#auswahl:not(.hidden)) .pixelbild{height:44vh;width:auto}
 /* Pause muss man vom Sofa aus sehen */
 .tv #pauseInfo{display:none;background:var(--hot);color:var(--ink);animation:pulse 1.6s ease-in-out infinite}
 .tv .pausiert #pauseInfo{display:inline-flex}
 .tv .pausiert :is(#timebar,#clock){opacity:.4}
 /* Nur die Knöpfe, die gerade etwas tun */
 .tv #quiz:has(#reveal.hidden) #nextButton,.tv #quiz:has(#reveal:not(.hidden)) #revealButton{display:none}
-.tv #endButton{margin-right:auto;background:none;border-color:transparent;box-shadow:none;color:var(--muted)}
 .tv #endButton.sicher{background:var(--rot);color:#fff}
 /* Auflösung: Der Punktestand steht in der Antwortkarte, die Leiste darunter wäre doppelt */
 .tv #quiz:not(.zeit):has(#reveal:not(.hidden)) #playerStatus{display:none}
-.tv .antwort .icon{grid-row:1;text-align:right}
-.tv .antwort .gesamt{grid-column:3;grid-row:2;text-align:right;font-weight:800;font-size:.95em;color:var(--gold);white-space:nowrap}
-.tv .antwort.offen{opacity:1;color:var(--muted)}
-.tv .antwort.offen .ausguck{opacity:.6}
-.tv [data-figuren=an] .antwort:has(.figur){grid-template-columns:minmax(0,1fr) auto}
-.tv [data-figuren=an] .antwort:has(.figur) .avatar{display:none}
-.tv [data-figuren=an] .antwort:has(.figur) :is(b,.was){grid-column:1}
-.tv [data-figuren=an] .antwort:has(.figur) :is(.icon,.gesamt){grid-column:2}
-.tv #correctAnswer small{font-size:.42em;letter-spacing:.12em}
 /* Endstand: Nochmal spielen ist der Hauptknopf, die Ansichten stehen daneben */
 .tv #endAnsichten{display:flex;align-items:center;gap:.4cqw}
 .tv .szene .wahl #nochmalSpielen{font-size:2.1cqw}
@@ -750,7 +779,7 @@ textarea{resize:vertical;line-height:1.4}
 .tv .code-knoepfe button{font-size:.9em;padding:.4em .9em;white-space:nowrap}
 .tv #technik{margin:.6em 0 0;font-size:.85em;line-height:1.25;max-width:26em;min-height:2.5em;color:var(--muted)}
 .tv #technik.warnung{color:var(--gold);font-weight:800}
-.tv .ton-knopf{display:block;font-size:clamp(28px,3vw,68px);line-height:1.1;padding:.7em 1.2em;transform-origin:0 50%;animation:pulse 1.6s ease-in-out infinite}
+.tv .ton-knopf{display:block;font-size:clamp(28px,3vw,68px);line-height:1.1;padding:.7em 1.2em;animation:pulse 1.6s ease-in-out infinite}
 .tv .ausfall{font-family:var(--display);font-size:1.8em;margin:0;color:var(--gold)}
 
 /* Lobby-Code bleibt während des Spiels sichtbar, zum Nachkommen oder für den Wechsel auf ein anderes Handy */
