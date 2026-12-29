@@ -42,55 +42,6 @@ body{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidd
 <div class="rahmen"><iframe id="handy" title="Handy" allow="autoplay"></iframe></div>
 </main>
 
-<script type="module">
-import{createClient}from"./assets/vendor/supabase.js";
-const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT");
-const $=id=>document.getElementById(id);
-const TV_BREITE=1280;
-
-async function login(){const{data:{session}}=await supabase.auth.getSession();if(session)return;const{error}=await supabase.auth.signInAnonymously();if(error)throw error}
-function code(){const c="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let s="";for(let i=0;i<5;i++)s+=c[Math.floor(Math.random()*c.length)];return s}
-async function rpc(name,args){const{data,error}=await supabase.rpc(name,args);if(error)throw error;return data}
-
-// Host und Spieler teilen sich dieselbe anonyme Anmeldung; die echten Seiten laufen unverändert in den Rahmen
-function zeigeSpiel(lobbyCode){
-$("start").classList.add("hidden");$("spiel").classList.remove("hidden");$("neu").classList.remove("hidden");
-skaliereTv();
-for(const[id,seite]of[["tv","host.html"],["handy","session-v2.html"]])$(id).src=`${seite}?lobby=${encodeURIComponent(lobbyCode)}${id==="tv"?"&spieler=1":""}`;
-}
-
-async function neuesSpiel(){
-$("los").disabled=$("neu").disabled=true;$("status").textContent="";
-try{
-await login();
-let lobby;
-for(let i=0;!lobby;i++){
-try{lobby=await rpc("create_lobby",{p_code:code()})}
-catch(e){if(i>=4||!String(e.message).includes("duplicate"))throw e}
-}
-await rpc("join_lobby",{p_code:lobby.code,p_display_name:"Testspieler"});
-history.replaceState(null,"",`?lobby=${lobby.code}`);
-zeigeSpiel(lobby.code);
-}catch(e){
-$("spiel").classList.add("hidden");$("neu").classList.add("hidden");$("start").classList.remove("hidden");
-for(const id of["tv","handy"])$(id).src="about:blank";
-$("status").textContent="Fehler: "+e.message;
-}
-$("los").disabled=$("neu").disabled=false;
-}
-
-// Das TV-Bild wird wie auf einem großen Bildschirm aufgebaut und in den Rahmen verkleinert
-function skaliereTv(){
-const{clientWidth:b,clientHeight:h}=$("tvRahmen"),tv=$("tv");
-if(!b)return;
-const f=matchMedia("(max-width:900px)").matches?1:Math.min(1,b/TV_BREITE);
-tv.style.width=b/f+"px";tv.style.height=h/f+"px";tv.style.transform=`scale(${f})`;
-}
-addEventListener("resize",skaliereTv);
-$("los").onclick=$("neu").onclick=neuesSpiel;
-// Nach dem Neuladen im selben Testspiel weitermachen
-const lobbyParam=new URLSearchParams(location.search).get("lobby");
-if(lobbyParam)login().then(()=>zeigeSpiel(lobbyParam)).catch(e=>{$("status").textContent="Fehler: "+e.message});
-</script>
+<script type="module" src="assets/tv/einzel.js"></script>
 </body>
 </html>

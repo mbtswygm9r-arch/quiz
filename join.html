@@ -8,12 +8,22 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/style.css">
   <script src="assets/start.js"></script>
+<link rel="modulepreload" href="assets/handy/beitreten.js">
+<link rel="modulepreload" href="assets/db-spiel.js">
+<link rel="modulepreload" href="assets/db.js">
+<link rel="modulepreload" href="assets/vendor/supabase.js">
+<link rel="modulepreload" href="assets/netz.js">
+<link rel="modulepreload" href="assets/dom.js">
+<link rel="modulepreload" href="assets/echtzeit.js">
+<link rel="modulepreload" href="assets/figuren.js">
+<link rel="modulepreload" href="assets/posen.js">
+<link rel="modulepreload" href="assets/geraet.js">
 </head>
 <body class="phone sofa">
 <div class="shell">
   <header>
     <div class="brand"><img src="assets/bilder/logo.webp" alt="Deutschrap-Quiz" width="1100" height="697"></div>
-    <span class="version">v5.9</span>
+    <span class="version">v5.11</span>
   </header>
   <main>
   <div id="nameBox" class="card">
@@ -23,190 +33,24 @@
     <button id="nameButton" type="button">Weiter</button>
     <p id="nameStatus" class="status error"></p>
   </div>
-  <div id="joinBox" class="card" style="display:none;">
+  <div id="joinBox" class="card hidden">
     <h1>Lobby-Code</h1>
     <p class="lead">Steht groß auf dem TV.</p>
     <input id="codeInput" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" placeholder="CODE" maxlength="5" enterkeyhint="go" />
     <button id="joinButton" type="button">Beitreten</button>
     <p id="joinStatus" class="status"></p>
   </div>
-  <div id="wartenBox" class="card waiting" style="display:none;">
+  <div id="wartenBox" class="card waiting hidden">
     <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     <div class="big">Du bist drin!</div>
     <p class="lead">Schau auf den TV: Du sitzt schon auf der Couch.</p>
-    <button id="startButton" type="button" style="display:none;">Alle da? Quiz starten</button>
+    <button id="startButton" type="button" class="hidden">Alle da? Quiz starten</button>
     <h2 class="figuren-titel">Wähle deine Figur</h2>
     <div id="figurenwahl" class="figurenwahl"></div>
     <p id="wartenStatus" class="pill"></p>
   </div>
   </main>
 </div>
-  <script type="module">
-    import { createClient } from "./assets/vendor/supabase.js";
-    import { fehlertext, fetchMitFrist } from "./assets/netz.js";
-    import { bleibWach } from "./assets/geraet.js";
-    import { figurenwahl } from "./assets/figuren.js";
-    const SUPABASE_URL = "https://deqgoakcxiijhcujzems.supabase.co";
-    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT";
-    const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { global: { fetch: fetchMitFrist } });
-    const nameInput = document.getElementById("nameInput");
-    const nameButton = document.getElementById("nameButton");
-    const nameStatus = document.getElementById("nameStatus");
-    const nameBox = document.getElementById("nameBox");
-    const codeInput = document.getElementById("codeInput");
-    const joinButton = document.getElementById("joinButton");
-    const joinStatus = document.getElementById("joinStatus");
-    const joinBox = document.getElementById("joinBox");
-    const wartenBox = document.getElementById("wartenBox");
-    const startButton = document.getElementById("startButton");
-    const wartenStatus = document.getElementById("wartenStatus");
-    const VERSION = "v5.9";
-    console.log(`[INIT][${VERSION}] Join-Skript geladen`);
-    let aktuelleLobbyId = null;
-    let aktuellerLobbyCode = null;
-    let leitetWeiter = false;
-    async function stelleAnonymenLoginSicher() {
-      console.log(`[LOGIN][${VERSION}] Prüfe Session ...`);
-      const { data: sessionData } = await supabase.auth.getSession();
-      if (sessionData.session) { console.log(`[LOGIN][${VERSION}] Bereits angemeldet:`, sessionData.session.user.id); return; }
-      console.log(`[LOGIN][${VERSION}] Anonymer Login ...`);
-      const { error } = await supabase.auth.signInAnonymously();
-      if (error) { console.error(`[LOGIN][${VERSION}] Fehler:`, error); throw error; }
-      console.log(`[LOGIN][${VERSION}] Anonym angemeldet`);
-    }
-    async function nameEingeben() {
-      if (nameButton.disabled) return;
-      console.log(`[NAME][${VERSION}] Name eingeben geklickt`);
-      const name = nameInput.value.trim();
-      if (!name) { nameStatus.textContent = "Bitte Namen eingeben."; return; }
-      nameStatus.textContent = "";
-      localStorage.setItem("quiz_player_name", name);
-      const urlCode = new URLSearchParams(window.location.search).get("lobby");
-      if (urlCode) {
-        // Code kommt aus Link/QR: direkt beitreten, die Code-Seite erscheint nur bei einem Fehler
-        console.log(`[INIT][${VERSION}] Code aus URL:`, urlCode);
-        codeInput.value = urlCode.toUpperCase();
-        nameButton.disabled = true;
-        nameButton.textContent = "Trete bei …";
-        if (!await lobbyBeitreten()) {
-          nameBox.style.display = "none";
-          joinBox.style.display = "block";
-        }
-        return;
-      }
-      nameBox.style.display = "none";
-      joinBox.style.display = "block";
-      codeInput.focus();
-    }
-    async function lobbyBeitreten() {
-      console.log(`[JOIN][${VERSION}] Beitreten gestartet`);
-      const code = codeInput.value.toUpperCase().trim();
-      if (!code) { joinStatus.textContent = "Bitte Code eingeben."; return; }
-      const name = localStorage.getItem("quiz_player_name");
-      if (!name) { joinStatus.textContent = "Fehler: Kein Name gefunden."; return; }
-      joinButton.disabled = true;
-      joinStatus.textContent = "Trete Lobby bei …";
-      try {
-        await stelleAnonymenLoginSicher();
-        const { data, error } = await supabase.rpc("join_lobby", { p_code: code, p_display_name: name });
-        if (error) throw error;
-        zeigeWarteraum(data[0].lobby_id, code);
-        return true;
-      } catch (error) {
-        console.error(`[JOIN][${VERSION}] Fehler:`, error);
-        joinStatus.textContent = `Fehler: ${fehlertext(error)}`;
-        joinButton.disabled = false;
-        // Name schon vergeben: zurück zur Namenseingabe
-        if (/^Den Namen gibt es/.test(error.message)) {
-          nameStatus.textContent = error.message;
-          joinStatus.textContent = "";
-          joinBox.style.display = "none";
-          nameBox.style.display = "block";
-          nameButton.disabled = false;
-          nameButton.textContent = "Weiter";
-          nameInput.select();
-          return true;
-        }
-        return false;
-      }
-    }
-    function zeigeWarteraum(lobbyId, code) {
-      aktuelleLobbyId = lobbyId;
-      aktuellerLobbyCode = code;
-      bleibWach();
-      nameBox.style.display = joinBox.style.display = "none";
-      wartenBox.style.display = "block";
-      wartenStatus.textContent = `Lobby: ${code}`;
-      document.body.classList.remove("sofa");
-      abonniereLobby();
-      starteFigurenwahl();
-      pruefeStart();
-      setInterval(pruefeStart, 4000);
-    }
-    async function starteFigurenwahl() {
-      const { data: { session } } = await supabase.auth.getSession();
-      const { data: ich } = await supabase.from("players").select("id").eq("lobby_id", aktuelleLobbyId).eq("user_id", session.user.id).maybeSingle();
-      if (!ich) return;
-      const kanal = supabase.channel(`control-${aktuelleLobbyId}`);
-      const wahl = figurenwahl(document.getElementById("figurenwahl"), kanal, ich.id);
-      kanal.on("broadcast", { event: "control" }, ({ payload }) => {
-        wahl.empfange(payload);
-        if (payload.action === "figuren") startButton.style.display = payload.bereit ? "" : "none";
-      })
-        .subscribe(status => { if (status === "SUBSCRIBED") wahl.frage(); });
-      setInterval(wahl.nachfassen, 3000);
-      // „Alle da“ kann im Funkloch verloren gehen: solange der Startknopf fehlt, ab und zu nachfragen
-      setInterval(() => { if (startButton.style.display === "none" && !leitetWeiter) wahl.frage(); }, 7000);
-      startButton.onclick = () => {
-        startButton.disabled = true;
-        setTimeout(() => { startButton.disabled = false; }, 3000);
-        kanal.send({ type: "broadcast", event: "control", payload: { action: "start" } });
-      };
-    }
-    function insSpiel(verzoegerung) {
-      if (leitetWeiter) return;
-      leitetWeiter = true;
-      wartenStatus.textContent = "Das Quiz startet …";
-      setTimeout(() => {
-        const sessionUrl = new URL("session-v2.html", window.location.href);
-        sessionUrl.searchParams.set("lobby", aktuellerLobbyCode);
-        console.log(`[REDIRECT][${VERSION}] Weiterleitung:`, sessionUrl.toString());
-        // ersetzt den Warteraum im Verlauf, damit "Zurück" nicht aus dem Spiel dorthin führt
-        window.location.replace(sessionUrl.toString());
-      }, verzoegerung);
-    }
-    // Startsignal verpasst (Bildschirm aus, WLAN weg, erst nach dem Start zurück): Status selbst nachsehen
-    async function pruefeStart() {
-      if (!aktuelleLobbyId || leitetWeiter || document.visibilityState !== "visible") return;
-      const { data } = await supabase.from("lobbies").select("status").eq("id", aktuelleLobbyId).maybeSingle();
-      if (data && data.status !== "waiting") insSpiel(0);
-    }
-    // Seite neu geladen: Wer schon in dieser Lobby sitzt, landet direkt wieder im Warteraum
-    async function nimmPlatzWiederEin() {
-      const code = (new URLSearchParams(window.location.search).get("lobby") || "").toUpperCase().trim();
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!code || !session) return;
-      const { data: lobby } = await supabase.from("lobbies").select("id").eq("code", code).maybeSingle();
-      if (!lobby) return;
-      const { data: spieler } = await supabase.from("players").select("id").eq("lobby_id", lobby.id).eq("user_id", session.user.id).maybeSingle();
-      if (spieler && !aktuelleLobbyId && !nameButton.disabled) zeigeWarteraum(lobby.id, code);
-    }
-    function abonniereLobby() {
-      console.log(`[SUB][${VERSION}] Subscriber für Lobby:`, aktuelleLobbyId);
-      supabase.channel(`lobby-status-v2-${aktuelleLobbyId}`).on("postgres_changes", { event:"UPDATE", schema:"public", table:"lobbies", filter:`id=eq.${aktuelleLobbyId}` }, function(payload) {
-        console.log(`[SUB][${VERSION}] Lobby-Update:`, payload);
-        if (payload.new?.status === "running") insSpiel(1000);
-      }).subscribe();
-      console.log(`[SUB][${VERSION}] Lobby-Status-Channel subscribed`);
-    }
-    nameButton.addEventListener("click", nameEingeben);
-    nameInput.addEventListener("keydown", e => { if (e.key === "Enter") nameEingeben(); });
-    codeInput.addEventListener("keydown", e => { if (e.key === "Enter" && !joinButton.disabled) lobbyBeitreten(); });
-    joinButton.addEventListener("click", lobbyBeitreten);
-    document.addEventListener("visibilitychange", pruefeStart);
-    nameInput.value = localStorage.getItem("quiz_player_name") || "";
-    nimmPlatzWiederEin();
-    window.quizBereit?.();
-  </script>
+<script type="module" src="assets/handy/beitreten.js"></script>
 </body>
 </html>
