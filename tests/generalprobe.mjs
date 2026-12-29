@@ -174,7 +174,7 @@ async function quiz() {
   }
   frage = 0;
   log(`Arten: ${JSON.stringify(gesehen)}`);
-  await tv.locator('#endWahl').waitFor();
+  await tv.locator('#endAnsichten').waitFor();
   const text = (await tv.locator('#finalScores li').allInnerTexts()).map(t => t.replace(/\s+/g, ' '));
   for (const n of NAMEN) ok(text.some(t => t.includes(n) && t.includes(`${punkte[n]} Pkt`)), `Endstand ${n}: ${punkte[n]} Punkte`);
   return { gesamt, treffer };
@@ -215,7 +215,7 @@ async function zeitleiste() {
   }
   log(`Handys hatten den Song nach ${Math.max(...zeiten)} ms (längste Zeit)`);
   frage = 0;
-  await tv.locator('#endWahl').waitFor();
+  await tv.locator('#endAnsichten').waitFor();
   ok(/Karten/.test(await tv.innerText('#finalScores')), 'Endstand zeigt Karten');
 }
 
@@ -223,15 +223,27 @@ try {
   await beitreten();
   const e = MODUS === 'zeitleiste' ? await zeitleiste() : await quiz();
   await Promise.all(handys.map(p => p.locator('#meineStatistik li').first().waitFor().catch(() => ok(false, `${p.label} sieht keine eigene Statistik`))));
-  await tv.click('#endWahl [data-zeigt=statistik]');
+  await tv.click('#endAnsichten [data-zeigt=statistik]');
   const zeilen = await tv.locator('#statistik tbody tr').allInnerTexts();
   ok(zeilen.length === 4, 'Statistik mit vier Spielern');
   if (e) for (const n of NAMEN) ok(zeilen.some(z => z.includes(n) && z.includes(`${e.treffer[n] || 0}/${e.gesamt}`)), `Statistik ${n}: ${e.treffer[n] || 0} von ${e.gesamt} richtig`);
   await breite(tv);
-  await tv.click('#endWahl [data-zeigt=bestenliste]');
+  await tv.click('#endAnsichten [data-zeigt=bestenliste]');
   const liste = await tv.innerText('#bestenliste');
   ok(/zählt nicht/.test(liste) && !NAMEN.some(n => liste.includes(n)), 'Bestenliste ohne Testspieler');
-  await tv.reload(); await tv.locator('#endWahl').waitFor(); ok(true, 'Endstand übersteht Neuladen');
+  await tv.reload(); await tv.locator('#endAnsichten').waitFor(); ok(true, 'Endstand übersteht Neuladen');
+  // Nochmal spielen: ohne neuen Scan sitzen alle wieder da, gestartet wird vom Handy
+  const alt = await tv.evaluate(() => Object.values(JSON.parse(localStorage.quiz_host_lobby).figuren).sort().join());
+  await tv.click('#nochmalSpielen');
+  await Promise.all(handys.map(p => p.locator('#wartenBox').waitFor({ timeout: 20000 })));
+  await tv.waitForFunction(() => document.querySelectorAll('#players li').length === 4);
+  ok(await tv.evaluate(() => Object.values(JSON.parse(localStorage.quiz_host_lobby).figuren).sort().join()) === alt, 'Nochmal spielen: alle vier mit ihrer Figur wieder da');
+  await handys[0].click('#startButton');
+  await Promise.all(handys.map(p => p.locator('#question').waitFor({ timeout: 20000 })));
+  ok(true, 'Zweites Spiel vom Handy gestartet');
+  await tv.click('#endButton'); await tv.click('#endButton');
+  await Promise.all(handys.map(p => p.locator('#finished').waitFor({ timeout: 20000 })));
+  ok(await tv.locator('#nochmalSpielen').isVisible(), 'Spiel vorzeitig beendet');
 } catch (e) { ok(false, 'ABBRUCH ' + ohneUrl(e.message)); }
 log(fehler ? `${fehler} Fehler` : 'Generalprobe ohne Fehler');
 for (const b of offen.values()) await b.close();
