@@ -44,6 +44,7 @@ npm install
 npm run lint           # typische Fehler und zu lange Funktionen
 npm run format         # Code einheitlich formatieren
 npm run preload        # nach neuen Dateien: Vorlade-Listen in den Seiten erneuern
+npm run alt            # nach Änderungen an der Fernsehseite oder style.css: tv.html für alte Fernseher neu bauen
 npm test               # Einheitentests, unter einer Sekunde
 npm run test:lokal     # ganze Spiele im Browser gegen eine eigene Datenbank, etwa drei Minuten
 npm run test:lokal -- stoerungen    # nur ein Teil davon

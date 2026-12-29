@@ -23,6 +23,7 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm run preload:check
+      - run: npm run alt:check
       - run: npm test
 
   szenarien:

@@ -2,7 +2,7 @@ import js from "@eslint/js";
 import globals from "globals";
 
 export default [
-  { ignores: ["assets/vendor/", "assets/qrcode.js"] },
+  { ignores: ["assets/vendor/", "assets/alt/", "assets/qrcode.js"] },
   js.configs.recommended,
   {
     languageOptions: { ecmaVersion: 2024, sourceType: "module" },
@@ -28,7 +28,17 @@ export default [
     rules: { "no-var": "off", "one-var": "off" },
   },
   {
-    files: ["tests/**/*.{js,mjs}", "werkzeug/**", "eslint.config.js"],
+    // wird in die Fassung für alte Fernseher eingesetzt, deshalb ebenfalls ohne moderne Syntax
+    files: ["werkzeug/stuetzen.js"],
+    languageOptions: {
+      ecmaVersion: 5,
+      sourceType: "script",
+      globals: { ...globals.browser, TABELLE: "readonly", Promise: "readonly" },
+    },
+    rules: { "no-var": "off", "one-var": "off", complexity: "off", "max-lines-per-function": "off" },
+  },
+  {
+    files: ["tests/**/*.{js,mjs}", "werkzeug/**/*.mjs", "eslint.config.js"],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
     // Testabläufe sind lang, aber geradeaus zu lesen
     rules: { complexity: "off", "max-lines-per-function": "off" },

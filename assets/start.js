@@ -1,7 +1,8 @@
 // Läuft vor allem anderen und ohne moderne Syntax: erkennt Browser, in denen das Quiz nicht gehen kann,
 // und Seiten, die nicht fertig laden. Die Seite meldet sich mit window.quizBereit(), sobald sie steht.
 (function () {
-  var tv = /host\.html/.test(location.pathname),
+  var alt = /tv\.html/.test(location.pathname),
+    tv = alt || /host\.html/.test(location.pathname),
     box = null;
   function melde(titel, text, knopf) {
     if (!document.body)
@@ -53,15 +54,26 @@
   } catch (e) {
     speicher = false;
   }
-  var modern =
-    "noModule" in document.createElement("script") &&
-    window.CSS &&
-    CSS.supports &&
-    window.Promise &&
-    Promise.allSettled &&
-    window.AbortController;
-  // Die Bühne auf dem Fernseher braucht Container-Abfragen und :has (Chrome 106, Safari 16, Firefox 121)
-  if (modern && tv) modern = CSS.supports("container-type:inline-size") && CSS.supports("selector(:has(a))");
+  function istModern() {
+    var grundlagen =
+      "noModule" in document.createElement("script") &&
+      window.CSS &&
+      CSS.supports &&
+      window.Promise &&
+      window.AbortController;
+    if (!grundlagen) return false;
+    return tv ? Promise.prototype.finally && CSS.supports("display", "grid") : Promise.allSettled;
+  }
+  // Die normale Bühne braucht Container-Abfragen und :has (Chrome 106, Safari 16, Firefox 121)
+  function kannBuehne() {
+    return Promise.allSettled && CSS.supports("container-type:inline-size") && CSS.supports("selector(:has(a))");
+  }
+  var modern = istModern();
+  // Ältere Fernseher (ab Chrome 68, LG ab 2020) bekommen tv.html, die Fassung für alte Browser
+  if (modern && tv && !alt && !kannBuehne()) {
+    location.replace("tv.html" + location.search);
+    return;
+  }
   if (!modern) {
     melde(
       "Dieser Browser ist zu alt fürs Quiz",
