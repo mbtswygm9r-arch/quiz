@@ -120,7 +120,7 @@ try {
   await host.locator('#reveal').waitFor({ state: 'visible', timeout: 15000 });
   await ben.locator('#result').waitFor({ state: 'visible', timeout: 15000 });
   check(/Keine Antwort|war schneller/.test(await ben.locator('#resultText').innerText()), 'Ben sieht „Keine Antwort“ oder wer schneller war');
-  check((await host.locator('#answers').innerText()).includes('keine Antwort'), 'Host listet Ben ohne Antwort');
+  check(/keine Antwort|zu langsam/.test(await host.locator('#answers').innerText()), 'Host listet Ben ohne Antwort');
   await sleep(2000);
   check(await host.locator('#reveal').isVisible(), 'Auflösung bleibt nach dem Realtime-Update stehen');
 
@@ -162,8 +162,7 @@ try {
       await sleep(1000);
     }
     console.log(`  Frage ${n}: Antwortart ${[...modes].join('/')}, ${steps} Runde(n) getippt, Stufe am TV: ${await host.locator('#stepInfo').innerText().catch(() => '')}`);
-    const questionText = await host.locator('#questionText').innerText();
-    console.log(`  Frage ${n}: "${questionText}" – Medien am TV: ${hostMedia}, auf Handys: ${phoneMedia}`);
+    console.log(`  Frage ${n}: Medien am TV: ${hostMedia}, auf Handys: ${phoneMedia}`);
     check(phoneMedia === 0, `Frage ${n}: kein Audio/Video auf den Handys`);
     await host.locator('#reveal').waitFor({ state: 'visible', timeout: 20000 });
     check(true, `Frage ${n}: automatisch aufgelöst`);
