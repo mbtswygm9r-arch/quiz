@@ -13,7 +13,7 @@
 <div class="shell">
   <header>
     <div class="brand"><img src="assets/bilder/logo.webp" alt="Deutschrap-Quiz" width="1100" height="697"></div>
-    <span class="version">v5.8</span>
+    <span class="version">v5.9</span>
   </header>
   <main>
   <div id="nameBox" class="card">
@@ -43,12 +43,12 @@
 </div>
   <script type="module">
     import { createClient } from "./assets/vendor/supabase.js";
-    import { fehlertext } from "./assets/netz.js";
+    import { fehlertext, fetchMitFrist } from "./assets/netz.js";
     import { bleibWach } from "./assets/geraet.js";
     import { figurenwahl } from "./assets/figuren.js";
     const SUPABASE_URL = "https://deqgoakcxiijhcujzems.supabase.co";
     const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT";
-    const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+    const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { global: { fetch: fetchMitFrist } });
     const nameInput = document.getElementById("nameInput");
     const nameButton = document.getElementById("nameButton");
     const nameStatus = document.getElementById("nameStatus");
@@ -60,7 +60,7 @@
     const wartenBox = document.getElementById("wartenBox");
     const startButton = document.getElementById("startButton");
     const wartenStatus = document.getElementById("wartenStatus");
-    const VERSION = "v5.8";
+    const VERSION = "v5.9";
     console.log(`[INIT][${VERSION}] Join-Skript geladen`);
     let aktuelleLobbyId = null;
     let aktuellerLobbyCode = null;

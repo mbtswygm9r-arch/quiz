@@ -67,12 +67,12 @@
 <script type="module">
 import{createClient}from"./assets/vendor/supabase.js";
 import{STEP_S,sek}from"./assets/clip.js";
-import{fehlertext}from"./assets/netz.js";
+import{fehlertext,fetchMitFrist}from"./assets/netz.js";
 import{bleibWach}from"./assets/geraet.js";
 import{sucheSongs}from"./assets/songsuche.js";
 import{einsortieren,jahre,platzText}from"./assets/zeitleiste.js";
 import{meineStatistik}from"./assets/statistik.js";
-const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT");
+const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT",{global:{fetch:fetchMitFrist}});
 const $=id=>document.getElementById(id);
 let timeRound=null,timeMax=0;
 let lobbyId=null,round=null,answered=false,paused=false,controlChannel=null;
