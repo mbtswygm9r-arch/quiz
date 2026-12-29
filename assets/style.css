@@ -90,7 +90,6 @@ label{font-size:.85rem;font-weight:700;color:var(--muted);text-transform:upperca
 .pill{display:inline-flex;align-items:center;gap:.4em;padding:.35em .9em;border-radius:999px;background:var(--surface-2);border:var(--kontur);font-family:var(--display);font-weight:400;font-size:.95rem;letter-spacing:.03em}
 .pill.gold{background:var(--gold);color:var(--gold-ink)}
 
-/* Zeitbalken (Breite per --p 0..1) */
 
 /* =========================================================
    TV / Host
@@ -310,11 +309,15 @@ body.tv{display:flow-root}
 .tv .auswahl{align-self:stretch}
 .tv .auswahl li{--opt:var(--a);display:flex;align-items:center;gap:.6em;min-width:0;padding:.42em .6em;border:.1em solid var(--ink);border-radius:.4em;background:var(--opt);box-shadow:0 .16em 0 var(--ink);color:var(--ink);font-family:var(--display);font-size:clamp(24px,2.35vw,54px);line-height:1.12;text-align:left}
 .tv .auswahl b{flex:none;display:grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;background:var(--ink);color:var(--opt);font-weight:400}
-/* Musik: Platten drehen sich, solange etwas läuft */
+/* Musik: links dreht sich die Platte, rechts tanzen die Balken */
 .tv .clip{display:flex;flex-direction:column;align-items:center;gap:1.2vh}
 .tv .clip-text{color:var(--gold);font-family:var(--display);font-size:1.7em;line-height:1.1;letter-spacing:.03em}
 .tv .clip .eq{height:12vh;gap:1vh;align-items:flex-end;margin:0}
 .tv .clip-text{margin:0}
+.tv .clip.song{flex-direction:row;gap:2.4vw}
+.tv .clip.song::before{content:"";width:19vh;height:19vh;border:.5vh solid var(--ink);border-radius:50%;background:radial-gradient(circle,var(--ink) 0 .7vh,var(--gold) .8vh 3.6vh,transparent 3.7vh),linear-gradient(35deg,transparent 44%,rgba(252,235,211,.3) 50%,transparent 56%),repeating-radial-gradient(circle,#0d0a08 0 .5vh,#35302a .5vh .75vh);animation:platte 1.8s linear infinite}
+.tv .pausiert .clip :is(.eq i,.seg i),.tv .pausiert .clip::before{animation-play-state:paused}
+@keyframes platte{to{transform:rotate(360deg)}}
 .tv .clip .eq i{width:2vh;border:.3vh solid var(--ink);border-radius:.6vh}
 /* Songraten: vier Platten, jede größer als die letzte; das Etikett wächst, solange der Ausschnitt läuft */
 .tv .clip-bar{display:flex;align-items:center;justify-content:center;gap:3vw}
@@ -482,10 +485,10 @@ body.phone{font-size:17px}
 .phone .zeitleiste .karte{display:flex;align-items:center;gap:14px;padding:7px 14px;border-radius:14px;background:var(--surface);border:2px solid var(--line);font-weight:700;line-height:1.2;overflow-wrap:anywhere}
 .phone .zeitleiste .karte b{flex:none;font-family:var(--display);font-weight:400;font-size:1.35rem;color:var(--gold)}
 .phone .zeitleiste .karte small{display:block;font-weight:600;color:var(--muted)}
-.tv .zeitleiste{display:flex;gap:1.2em}
-.tv .zeitleiste .karte{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:.1em;padding:.7em 1em;border-radius:16px;background:var(--surface-2);border:var(--kontur);box-shadow:0 5px 0 var(--ink);font-weight:800;font-size:1.15em;line-height:1.2;overflow-wrap:anywhere}
-.tv .zeitleiste .karte b{font-family:var(--display);font-weight:400;font-size:1.9em;line-height:1;color:var(--gold)}
-.tv .zeitleiste .karte small{font-size:.85em;color:var(--muted)}
+.tv .zeitleiste{display:flex;justify-content:center;gap:1.2em;width:86vw}
+.tv .zeitleiste .karte{flex:1 1 0;max-width:24vw;min-width:0;display:flex;flex-direction:column;gap:.1em;padding:.5em .8em;border-radius:.5em;background:var(--creme);color:var(--ink);border:.4vh solid var(--ink);box-shadow:0 .7vh 0 var(--ink);font-weight:800;font-size:1.25em;line-height:1.2;overflow-wrap:anywhere}
+.tv .zeitleiste .karte b{font-family:var(--display);font-weight:400;font-size:1.9em;line-height:1;color:#a8380c}
+.tv .zeitleiste .karte small{font-size:.85em;opacity:.75}
 .tv .zeitleiste .karte.neu{background:var(--ok);color:#03261a;animation:slam .45s cubic-bezier(.2,1.5,.4,1)}
 .tv .zeitleiste .karte.neu b,.tv .zeitleiste .karte.neu small{color:inherit}
 /* Modus Zeitleiste: am TV eine Reihe je Spieler, auf dem Handy die eigenen Karten */
@@ -712,13 +715,13 @@ textarea{resize:vertical;line-height:1.4}
 .tv .auswahl li:nth-child(4n+3){--opt:var(--c)}
 .tv .auswahl li:nth-child(4n+4){--opt:var(--d)}
 .tv .auswahl span{min-width:0;overflow-wrap:anywhere}
-/* Bild links, Antworten rechts daneben: so bleibt das Bild groß */
-.tv .q-stage:has(.q-image):has(#auswahl:not(.hidden)){display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;align-items:center;gap:2.4vh 3vw}
-.tv .q-stage:has(.q-image):has(#auswahl:not(.hidden))>*{grid-column:1/-1}
-.tv .q-stage:has(.q-image) #auswahl:not(.hidden){grid-column:2;grid-template-columns:1fr}
-.tv .q-stage:has(.q-image):has(#auswahl:not(.hidden)) #media{grid-column:1}
-.tv .q-stage:has(#auswahl:not(.hidden)) .q-image{max-width:44vw;height:auto;max-height:36vh}
-.tv .q-stage:has(#auswahl:not(.hidden)) .pixelbild{height:36vh;width:auto}
+/* Bild links über die ganze Höhe, rechts daneben Frage und Antworten */
+.tv .q-stage:has(.q-image):has(#auswahl:not(.hidden)){display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;align-items:center;gap:1.9vh 2.6vw}
+.tv .q-stage:has(.q-image):has(#auswahl:not(.hidden))>*{grid-column:2}
+.tv .q-stage:has(.q-image) #auswahl:not(.hidden){grid-template-columns:1fr}
+.tv .q-stage:has(.q-image):has(#auswahl:not(.hidden)) #media{grid-column:1;grid-row:1/4}
+.tv .q-stage:has(#auswahl:not(.hidden)) .q-image{max-width:38vw;height:auto;max-height:44vh}
+.tv .q-stage:has(#auswahl:not(.hidden)) .pixelbild{height:44vh;width:auto}
 /* Pause muss man vom Sofa aus sehen */
 .tv #pauseInfo{display:none;background:var(--hot);color:var(--ink);animation:pulse 1.6s ease-in-out infinite}
 .tv .pausiert #pauseInfo{display:inline-flex}
@@ -766,6 +769,7 @@ textarea{resize:vertical;line-height:1.4}
 .tv .code-knoepfe button{font-size:.9em;padding:.4em .9em;white-space:nowrap}
 .tv #technik{margin:.6em 0 0;font-size:.85em;line-height:1.25;max-width:26em;min-height:2.5em;color:var(--muted)}
 .tv #technik.warnung{color:var(--gold);font-weight:800}
+.tv .ton-knopf{display:block;font-size:clamp(28px,3vw,68px);line-height:1.1;padding:.7em 1.2em;animation:pulse 1.6s ease-in-out infinite}
 .tv .ausfall{font-family:var(--display);font-size:1.8em;margin:0;color:var(--gold)}
 
 /* Lobby-Code bleibt während des Spiels sichtbar, zum Nachkommen oder für den Wechsel auf ein anderes Handy */

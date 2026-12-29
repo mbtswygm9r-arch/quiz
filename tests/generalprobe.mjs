@@ -113,7 +113,7 @@ async function quiz() {
     const da = Date.now() - start;
     const step = await sichtbar(tv, '#stepInfo') ? await tv.innerText('#stepInfo') : '';
     art = await sichtbar(tv, '#zitatFrage') ? 'quote' : /Stufe/.test(step) ? 'music_steps'
-      : await tv.locator('#media .pixelbild').count() ? 'image' : await tv.locator('#media audio, #media iframe').count() ? 'music'
+      : await tv.locator('#media .pixelbild').count() ? 'image' : await tv.locator('#media .song, #media .ton-knopf, #media iframe').count() ? 'music'
       : await handys[0].locator('#options.zeitleiste').count() || await tv.locator('#media .zeitleiste').count() ? 'song_facts' : 'text/wissen';
     const nr = gesehen[art] = (gesehen[art] || 0) + 1;
     if (da > 6000) ok(false, `Handys brauchen ${da} ms bis zur Frage`);
