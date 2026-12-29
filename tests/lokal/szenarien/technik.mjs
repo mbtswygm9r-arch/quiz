@@ -54,7 +54,9 @@ const FAELLE = {
       }
       await tv.waitForTimeout(400);
     }
-    pruefe(/Hotspot/.test(vor), "Drei Ausfälle: angehalten mit Hinweis");
+    // Der Hinweis erscheint erst, wenn die Datenbank die Pause bestätigt hat, also kurz nach dem Knopf
+    await tv.locator("#status", { hasText: "Hotspot" }).waitFor();
+    pruefe(/Weiter/.test(vor), "Drei Ausfälle: angehalten mit Hinweis");
     sperr = false;
     await tv.click("#pauseButton");
     await tv.waitForFunction(() => document.querySelector(".clip-bar .laeuft"));
