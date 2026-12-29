@@ -1,9 +1,9 @@
 // Spielt mit einem echten alten Chromium als Fernseher und einem aktuellen Handy ein kurzes Quiz gegen die echte Datenbank.
-// Aufruf: node tests/alter-fernseher.mjs CHROMIUM-PROGRAMM   (braucht puppeteer@1.4.0 und @playwright/test)
+// Aufruf: node tests/alter-fernseher.mjs CHROMIUM-PROGRAMM   (braucht @playwright/test, dazu puppeteer@1.4.0 für Chromium 68, puppeteer-core@1.20.0 für neuere)
 // Alte Chromium-Pakete können kein AAC, deshalb ohne Songs. Gibt nie Fragen oder Lösungen aus, die Logs sind öffentlich.
 import { chromium, devices } from '@playwright/test';
-import puppeteer from 'puppeteer';
 
+const { default: puppeteer } = await import(process.env.PUPPETEER || 'puppeteer-core');
 const BASE = process.env.QUIZ_BASE || 'https://mbtswygm9r-arch.github.io/quiz';
 const warte = ms => new Promise(r => setTimeout(r, ms));
 let fehler = 0;
