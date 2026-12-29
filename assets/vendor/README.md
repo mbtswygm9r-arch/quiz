@@ -7,4 +7,4 @@ Neu bauen:
 
     npm i @supabase/supabase-js@2.121.0 esbuild
     echo 'export{createClient}from"@supabase/supabase-js"' > e.js
-    npx esbuild e.js --bundle --minify --format=esm --platform=browser --target=es2020,safari14 --legal-comments=none --outfile=supabase.js
+    npx esbuild e.js --bundle --minify --format=esm --platform=browser --target=es2020 --legal-comments=none --outfile=supabase.js
