@@ -14,7 +14,7 @@
 <div class="shell">
 <header class="topbar">
 <div class="brand"><img src="assets/bilder/logo.webp" alt="Deutschrap-Quiz" width="1100" height="697"></div>
-<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><button id="vollbild" type="button" class="hidden">⛶ Vollbild</button><span class="version">v40</span></div>
+<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><button id="vollbild" type="button" class="hidden">⛶ Vollbild</button><span class="version">v41</span></div>
 </header>
 
 <main>
@@ -156,7 +156,7 @@
 
 <script type="module">
 import{createClient}from"./assets/vendor/supabase.js";
-import{STEP_S,sek,spieleClip,stoppeClip,haltTonBereit,spieleTestton}from"./assets/clip.js";
+import{STEP_S,sek,spieleClip,stoppeClip,haltTonBereit,entsperreTon,spieleTestton}from"./assets/clip.js";
 import{bleibWach,vollbildKnopf,zeigerAusblenden}from"./assets/geraet.js";
 import{pruefeNetz}from"./assets/netzcheck.js";
 import{fehlertext,istNetzfehler,fetchMitFrist}from"./assets/netz.js";
@@ -178,7 +178,9 @@ const istZitat=()=>currentQ?.quiz_type==="quote";
 const istZeit=()=>lobby?.timeline_target!=null;
 let zeit=null;
 // hier spielt der TV Ausschnitte über Web Audio, die sich wiederholen lassen
-const istClip=()=>istZeit()||(round?.step_count>1&&!istZitat());
+const istClip=()=>istZeit()||(round?.step_count>1&&!istZitat())||istSong();
+// Musikfrage, bei der die ganze Vorschau läuft
+const istSong=()=>currentQ?.quiz_type==="music"&&currentQ.media_type==="apple";
 let letzteWiederholung=0;
 let lobby=null,round=null,shownRoundId=null,questionTimer=null,nextTimer=null,remaining=40,paused=false,revealing=false,gezeigt=null,advancing=false,controlChannel=null;
 // Abstand Serveruhr - lokale Uhr in ms, geschätzt bei jeder frisch angelegten Runde
@@ -217,7 +219,7 @@ function youtubeId(url){
 try{const u=new URL(url);if(u.hostname.includes("youtu.be"))return u.pathname.slice(1);if(u.searchParams.get("v"))return u.searchParams.get("v");if(u.pathname.startsWith("/embed/"))return u.pathname.split("/")[2]}catch(e){}
 return "";
 }
-function stopMedia(){pixel=null;stoppeClip();clearTimeout(snippetTimer);$("media").replaceChildren();show("replayButton",false)}
+function stopMedia(){pixel=null;stoppeClip();ersatz.pause();clearTimeout(snippetTimer);$("media").replaceChildren();show("replayButton",false)}
 function renderImage(q){
 const url=q.image_url||(q.media_type==="image"?q.media_url:null);
 if(!url)return stopMedia();
@@ -229,17 +231,28 @@ return p.geladen.then(()=>{if(pixel===p){mediumDa();fehlerWeg()}},()=>{if(pixel=
 pixel=null;
 const img=el("img","q-image");img.src=url;img.alt="Bilderrätsel";img.onload=mediumDa;img.onerror=()=>{if(img.isConnected)mediumFehlt("Bild")};$("media").replaceChildren(img);
 }
+// Ersatz, falls Web Audio einen Song nicht dekodieren kann. Immer dasselbe Element: Safari und alle Browser auf
+// iPad und iPhone verlangen sonst für jeden Song einen eigenen Tipp, ein einmal freigegebenes Element spielt weiter.
+const ersatz=document.createElement("audio");
+// Der Browser sperrt den Ton, z. B. nach dem Neuladen: anhalten, damit die Zeit erst mit dem Song läuft
+function tonBlockiert(){
+if(!round||round.revealed_at)return;
+const knopf=el("button","ton-knopf","▶ Hier drücken, dann läuft der Song");
+knopf.type="button";knopf.onclick=()=>{ersatz.play().catch(()=>{});entsperreTon();knopf.disabled=true;resumeGame(true).finally(()=>{knopf.disabled=false})};
+$("media").replaceChildren(knopf);
+pauseGame(true);
+}
 // Spielt den Song ab media_start_s; mit dur nur einen Ausschnitt von dur Sekunden
 function playSnippet(q,dur,hideControls){
 const m=$("media");clearTimeout(snippetTimer);m.replaceChildren();
 const start=Number(q.media_start_s||0);
 if(q.media_type==="apple"&&q.media_url){
-const a=document.createElement("audio");a.src=q.media_url;
-a.addEventListener("error",()=>{if(a.isConnected)mediumFehlt("Song")},{once:true});a.addEventListener("playing",mediumDa,{once:true});a.controls=!hideControls;a.preload="auto";
-a.addEventListener("loadedmetadata",()=>{a.currentTime=start;a.play().catch(()=>setStatus("Autoplay blockiert: bitte ▶ drücken","error"))},{once:true});
-if(dur)a.addEventListener("playing",()=>{clearTimeout(snippetTimer);snippetTimer=setTimeout(()=>a.pause(),dur*1000)},{once:true});
-m.appendChild(a);
-if(hideControls)a.classList.add("hidden-player");
+const a=ersatz;
+a.onerror=()=>{if(a.isConnected)mediumFehlt("Song")};
+a.onplaying=()=>{mediumDa();if(dur){clearTimeout(snippetTimer);snippetTimer=setTimeout(()=>a.pause(),dur*1000)}};
+a.onloadedmetadata=()=>{a.currentTime=start;a.play().catch(e=>{if(e.name==="NotAllowedError"&&a.isConnected)tonBlockiert()})};
+a.controls=!hideControls;a.preload="auto";a.className=hideControls?"hidden-player":"";
+m.appendChild(a);a.src=q.media_url;
 }else if(q.media_type==="youtube"&&q.media_url){
 const id=youtubeId(q.media_url);if(!id)return;
 const u=new URL(`https://www.youtube.com/embed/${encodeURIComponent(id)}`);
@@ -279,19 +292,19 @@ text.textContent="♫ Hör genau hin";
 bar.children[stufe].style.setProperty("--dur",dur+"s");bar.children[stufe].classList.add("laeuft");
 snippetTimer=setTimeout(()=>{text.textContent=`Das waren ${sek(dur)}. Welcher Song ist das?`},Math.max(dur*1000,700));
 }catch(e){
-if(e.message==="blockiert"){text.textContent="Ton ist blockiert";return setStatus("Bitte einmal „Ausschnitt nochmal“ anklicken","error")}
+if(e.message==="blockiert")return tonBlockiert();
 console.warn("Web Audio nicht möglich, nutze Audio-Element:",e.message);
 playSnippet(q,dur,true);
 }
 }
-// Zeitleiste: der Song läuft, solange die Vorschau reicht
-async function spieleSong(q,vorlauf){
-const box=el("div","clip"),eq=el("div","eq");eq.setAttribute("aria-hidden","true");for(let i=0;i<5;i++)eq.append(el("i"));
+// Zeitleiste und Musikfragen: der Song läuft, solange die Vorschau reicht oder dur Sekunden
+async function spieleSong(q,vorlauf,dur=30){
+const box=el("div","clip song"),eq=el("div","eq");eq.setAttribute("aria-hidden","true");for(let i=0;i<5;i++)eq.append(el("i"));
 box.append(el("div","clip-text","♫ Hör genau hin"),eq);$("media").replaceChildren(box);
 try{
-if(await spieleClip(q.media_url,Number(q.media_start_s||0),30,vorlauf)){mediumDa();fehlerWeg()}
+if(await spieleClip(q.media_url,Number(q.media_start_s||0),dur,vorlauf)){mediumDa();fehlerWeg()}
 }catch(e){
-if(e.message==="blockiert")return setStatus("Bitte einmal „Song nochmal“ anklicken","error");
+if(e.message==="blockiert")return tonBlockiert();
 console.warn("Web Audio nicht möglich, nutze Audio-Element:",e.message);
 playSnippet(q,null,true);
 }
@@ -321,13 +334,13 @@ fehlerWeg();$("media").replaceChildren(el("p","ausfall",`${text}. Gleich kommt d
 setTimeout(()=>{if(round?.id===id&&!round.revealed_at&&!paused)nextQuestion()},3500);
 }
 function renderStepInfo(){
-$("replayButton").textContent=istZeit()?"▶ Song nochmal":"▶ Ausschnitt nochmal";
+$("replayButton").textContent=istZeit()||istSong()?"▶ Song nochmal":"▶ Ausschnitt nochmal";
 if(istZeit()){
 show("stepInfo");$("stepInfo").textContent=`Ziel: ${lobby.timeline_target} Karten`;
 return show("replayButton",!round?.revealed_at);
 }
 const steps=round?.step_count>1;
-show("stepInfo",steps);show("replayButton",steps&&!istZitat()&&!round?.revealed_at);
+show("stepInfo",steps);show("replayButton",istClip()&&!round?.revealed_at);
 if(steps)$("stepInfo").textContent=`Stufe ${round.step}/${round.step_count} · ${istZitat()?ZITAT_STUFE[round.step-1]:sek(STEP_S[round.step-1])}`;
 }
 function startMedia(vorlauf=1500){
@@ -337,6 +350,7 @@ if(istZeit())return round?.revealed_at?stopMedia():spieleSong(q,vorlauf);
 if(q.quiz_type==="image")return renderImage(q);
 if(q.quiz_type==="song_facts")return zeigeZeitleiste();
 if(round?.revealed_at)return stopMedia();
+if(istSong())return spieleSong(q,vorlauf,Number(q.media_duration_s)||30);
 if(q.quiz_type==="music")return playSnippet(q,q.media_duration_s?Number(q.media_duration_s):null,false);
 if(q.quiz_type==="music_steps")return playStep(q,vorlauf);
 stopMedia();
@@ -345,7 +359,7 @@ function nochmal(){
 if(!round||!istClip()||round.revealed_at||paused||Date.now()-letzteWiederholung<1500)return;
 letzteWiederholung=Date.now();startMedia(0);
 }
-function pauseAudio(on){if(on&&(istZeit()||round?.step_count>1)&&!round.revealed_at){stoppeClip();clearTimeout(snippetTimer)}const a=$("media").querySelector("audio");if(a){if(on)a.pause();else a.play().catch(()=>{})}}
+function pauseAudio(on){if(on&&(istClip()||round?.step_count>1)&&!round.revealed_at){stoppeClip();clearTimeout(snippetTimer)}const a=$("media").querySelector("audio");if(a){if(on)a.pause();else a.play().catch(()=>{})}}
 
 function showLobby(){
 $("lobbyCode").textContent=lobby.code;$("codeInfo").textContent="Lobby-Code "+lobby.code;
@@ -708,7 +722,7 @@ const{data,error}=await supabase.rpc("resume_round",{p_round_id:round.id});
 if(error)return setStatus("Fehler: "+fehlertext(error),"error");
 round={...round,...data};
 if(before!=null&&data.ends_at)learnOffset(new Date(Date.parse(data.ends_at)-before*1000).toISOString());
-setPauseUi(false);startQuestionTimer();fehlerWeg();if(istZeit()||round.step_count>1||fehlRunde===round.id){startMedia(500);loadPlayers()}
+setPauseUi(false);startQuestionTimer();fehlerWeg();if(istClip()||round.step_count>1||fehlRunde===round.id){startMedia(500);loadPlayers()}
 }else{setPauseUi(false);startNextTimer()}
 }
 
