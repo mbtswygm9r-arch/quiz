@@ -97,11 +97,11 @@
 </section>
 
 <section id="quiz" class="hidden">
+<div class="q-tv">
 <div class="q-head">
 <div class="q-tags"><h2 class="pill gold"><span id="questionWort">Frage</span> <span id="questionNumber"></span><span class="of">/</span><span id="questionTotal"></span></h2><span id="artInfo" class="pill hidden"></span><span id="stepInfo" class="pill hidden"></span><span id="levelInfo" class="pill hidden"></span><span id="pauseInfo" class="pill">Pause</span></div>
-<div id="clock" class="clock"><span id="countdown">40</span><span class="unit">s</span></div>
+<div id="clock" class="clock"><i id="timebar" class="timebar"></i><span id="countdown">40</span></div>
 </div>
-<div id="timebar" class="timebar"><i></i></div>
 <div class="q-stage">
 <p id="zitatFrage" class="kicker hidden">Frei übersetzt: Wer rappt das?</p>
 <p id="questionText"></p>
@@ -111,19 +111,22 @@
 <button id="replayButton" class="ghost hidden">▶ Ausschnitt nochmal</button>
 <div id="reveal" class="hidden">
 <div id="correctAnswer"></div>
-<div id="answers"></div>
 <p id="korrekturHint" class="hint hidden">Falsch bewertet? Antwort antippen, um sie umzuwerten.</p>
 <p id="nextIn"></p>
 </div>
 </div>
 <ul id="leisten" class="leisten hidden"></ul>
-<ul id="playerStatus"></ul>
+</div>
+<div class="q-couch">
+<ul id="playerStatus" class="sitze"></ul>
+<div id="answers" class="sitze"></div>
 <div class="controls">
 <button id="endButton" class="ghost">Spiel beenden</button>
 <span id="codeInfo" class="code-info"></span>
 <button id="pauseButton" class="ghost">Pause</button>
 <button id="revealButton" class="ghost">Auflösen</button>
 <button id="nextButton" class="ghost">Nächste Frage</button>
+</div>
 </div>
 </section>
 
@@ -506,6 +509,23 @@ $("fortsetzen").href="?lobby="+encodeURIComponent(code);show("fortsetzen");
 
 let spielerDa=false;
 function startErlauben(){const n=mixSumme(),mixOk=modus()==="zeitleiste"||(n>=1&&n<=MAX_FRAGEN);$("weiterZumCode").disabled=!mixOk;$("startQuiz").disabled=!mixOk||!spielerDa||lobby?.status!=="waiting";pruefeBereit()}
+// Unten auf der Couch: jede Figur von hinten, davor Name und Punkte; ein Haken, sobald geantwortet ist.
+// Die Plätze bleiben stehen, damit die Figuren beim Nachladen nicht aus dem Takt kommen.
+const sitze=new Map();
+function zeigeSitze(players,answered){
+const reihe=[...players].sort((a,b)=>a.joined_at<b.joined_at?-1:1).map(p=>{
+let s=sitze.get(p.id);
+if(s?.dataset.fig!==(figuren[p.id]??"")){
+s=el("li");s.dataset.fig=figuren[p.id]??"";
+const box=el("span","ausguck");box.setAttribute("aria-hidden","true");if(figuren[p.id])box.append(baueFigur(figuren[p.id]));
+s.append(box,el("b"),el("span","pts"),el("span","state","✓"));sitze.set(p.id,s);
+}
+s.children[1].textContent=p.display_name;s.children[2].textContent=`${p.score} Pkt`;
+s.classList.toggle("done",!round.revealed_at&&answered.has(p.id));
+return s;
+});
+if(reihe.length!==$("playerStatus").children.length||reihe.some((s,i)=>$("playerStatus").children[i]!==s))$("playerStatus").replaceChildren(...reihe);
+}
 async function loadPlayers(){
 if(!lobby)return;
 const spiel=lobby.id;
@@ -515,10 +535,7 @@ if(!players||lobby.id!==spiel)return;
 verteileFiguren(players);
 if(!round&&JSON.stringify(players)!==JSON.stringify(mitspieler)){mitspieler=players;zeigeFiguren()}
 spielerDa=players.length>0;startErlauben();
-// Platz mit Gleichstand: gleiche Punkte = gleicher Platz
-const platz=p=>1+players.filter(o=>o.score>p.score).length;
-const chip=(p,state)=>{const li=el("li",state==="✓"?"done":null);if(round?.revealed_at&&players.some(o=>o.score>0))li.append(el("span","rank",`${platz(p)}.`));li.append(avatar(p.display_name),el("span",null,p.display_name),el("span","pts",`${p.score} Pkt`));if(state)li.append(el("span","state",state));return li};
-if(!round){$("playerStatus").replaceChildren(...players.map(p=>chip(p)));return}
+if(!round)return;
 const steps=round.step_count>1;
 let answered,pr=null;
 if(!istZeit()){
@@ -530,7 +547,7 @@ const{data:answers}=await supabase.from("player_answers").select("player_id").eq
 answered=new Set(answers?.map(a=>a.player_id));
 }
 if(istZeit())zeigeLeisten(answered);
-else $("playerStatus").replaceChildren(...players.map(p=>chip(p,round.revealed_at?null:answered.has(p.id)?"✓":"⏳")));
+else zeigeSitze(players,answered);
 // inzwischen läuft eine andere Frage oder Stufe: das Ergebnis gilt nicht mehr
 if(stand!==round.id+":"+round.step)return;
 $("revealButton").disabled=Boolean(round.revealed_at);
@@ -741,12 +758,9 @@ function versteckeFrage(){show("auswahl",false);show("regel",false)}
 // Lange Texte oder viele Antworten: Inhalt verkleinern, bis alles auf den Fernseher passt
 function passeAn(){
 if($("quiz").classList.contains("hidden"))return;
-const buehne=document.querySelector(".q-stage"),rahmen=document.querySelector(".shell"),platz=innerHeight*.948+1;
-const passt=()=>rahmen.offsetHeight<=platz;
-let z=1;buehne.style.zoom="";buehne.dataset.figuren="an";
-// Die Figuren sind Beiwerk: Wird es eng, gehen sie zuerst, damit Frage und Antworten groß bleiben
-if(!passt()){buehne.style.zoom=.92;if(!passt())buehne.dataset.figuren="aus";buehne.style.zoom=""}
-while(!passt()&&z>.6)buehne.style.zoom=z=Math.round((z-.04)*100)/100;
+const buehne=document.querySelector(".q-stage"),rahmen=document.querySelector(".shell"),passt=()=>rahmen.offsetHeight<=innerHeight+1;
+let z=1;buehne.style.zoom="";
+while(!passt()&&z>.5)buehne.style.zoom=z=Math.round((z-.04)*100)/100;
 }
 new MutationObserver(passeAn).observe($("quiz"),{childList:true,subtree:true,attributes:true,attributeFilter:["class"]});
 addEventListener("resize",passeAn);$("media").addEventListener("load",passeAn,true);document.fonts.ready.then(passeAn);
@@ -780,7 +794,7 @@ uhrAus();versteckeFrage();aufgeloestSeit=Date.now();
 show("reveal");
 }
 
-// Bei der Auflösung schaut jede Figur über ihre Antwortkarte wie sonst über die Couch: richtig = Sieg,
+// Bei der Auflösung drehen sich die Figuren auf der Couch um: richtig = Sieg,
 // falsch = daneben, ohne Antwort bleibt sie mit dem Rücken zu uns sitzen
 const gezeigtePosen=new Map();
 let aufgeloestSeit=0;
