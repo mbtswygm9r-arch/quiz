@@ -39,6 +39,7 @@ export async function suche(nachRapper) {
 }
 
 function haengeAn(treffer) {
+  const warLeer = !$("vorschlaege").children.length;
   $("vorschlaege").append(
     ...treffer.map((t) => {
       const b = el("button");
@@ -56,7 +57,8 @@ function haengeAn(treffer) {
     }),
   );
   zeige("vorschlaege", $("vorschlaege").children.length > 0);
-  machePlatz();
+  // Beim Anhängen nicht scrollen, sonst rutscht der Knopf unter dem Finger weg
+  if (warLeer) machePlatz();
 }
 
 // Die Tastatur verdeckt sonst die Vorschläge: so weit hochschieben, wie das Eingabefeld sichtbar bleibt
