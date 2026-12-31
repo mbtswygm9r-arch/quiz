@@ -5,8 +5,10 @@ import { supabase } from "../db-spiel.js";
 import { $, zeige } from "../dom.js";
 import { wechsleZu, zeigeCountdown, zeigePause } from "./ansicht.js";
 import { baueEingabe, baueOptionen, baueSkip, ladeOptionen } from "./antworten.js";
-import { holeSpieler, ladeZiel } from "./daten.js";
+import { bildFehlt, zeigeBild } from "./bild.js";
+import { holeFrage, holeSpieler, ladeZiel } from "./daten.js";
 import { zeigeErgebnis, zeigeMeineStatistik, zeigeStand } from "./ergebnis.js";
+import { ansage, merkeFrage } from "./fragentext.js";
 import { ladeMeldung } from "./melden.js";
 import { ZITAT_STUFE, zeigeStufeWarten, zeigeTipps } from "./songraten.js";
 import { zeigeEinsortieren, zeigeKarteLiegt } from "./zeitleiste.js";
@@ -114,8 +116,10 @@ async function hatGeantwortet(r) {
 // ob inzwischen eine andere Frage oder Stufe dran ist
 async function zeigeFrage(r, key) {
   const steps = r.step_count > 1;
-  const q = await hol(supabase.from("questions").select("*").eq("id", r.question_id).single());
+  const q = await holeFrage(r.question_id);
   if (spiel.gezeigterStand !== key) return;
+  merkeFrage(q);
+  zeigeBild(q, r);
   const zitat = q.quiz_type === "quote";
   const tippen = q.answer_mode === "text" && !(zitat && r.step > 1);
   const f = { r, key, q, steps, zitat, tippen };
@@ -133,7 +137,7 @@ async function zeigeFrage(r, key) {
     ? `Stufe ${r.step}/${r.step_count} · ${zitat ? ZITAT_STUFE[r.step - 1] : sek(STEP_S[r.step - 1])}`
     : "Deine Antwort";
   $("waitingTitle").textContent = "Antwort ist drin";
-  $("waitingText").textContent = "Warte auf die Auflösung am TV …";
+  $("waitingText").textContent = "Warte auf die Auflösung …";
   if (spiel.beantwortet) {
     spiel.fertigerStand = key;
     wechsleZu("waiting");
@@ -143,6 +147,12 @@ async function zeigeFrage(r, key) {
   // Songwissen zum Einsortieren: zwischen den Knöpfen liegen die Songs der Zeitleiste
   const karten = q.quiz_type === "song_facts" ? await hol(supabase.rpc("song_timeline", { p_round_id: r.id })) : null;
   if (spiel.gezeigterStand !== key || spiel.beantwortet) return;
+  baueFrage(f, options, karten);
+}
+
+function baueFrage(f, options, karten) {
+  const { r, q, steps, zitat, tippen } = f;
+  if (!bildFehlt()) $("ansage").textContent = ansage(q, r.step, karten);
   $("questionText").textContent = q.display_text;
   $("questionText").classList.toggle("zitat", zitat);
   zeige("zitatFrage", zitat);
@@ -155,7 +165,7 @@ async function zeigeFrage(r, key) {
   if (steps) baueSkip(f);
   baueEingabe(f);
   baueOptionen(f, options, karten);
-  spiel.fertigerStand = key;
+  spiel.fertigerStand = f.key;
   wechsleZu("question");
   // beim Songraten bleibt die Tastatur erst zu, damit „Nochmal“ und „Skip“ sichtbar sind
   if (tippen && (!steps || zitat)) setTimeout(() => $("textAnswer").focus(), 50);

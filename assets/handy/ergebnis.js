@@ -4,7 +4,9 @@ import { supabase } from "../db-spiel.js";
 import { $, el } from "../dom.js";
 import { meineStatistik } from "../statistik.js";
 import { wechsleZu } from "./ansicht.js";
-import { holeSpieler, ladeLeiste } from "./daten.js";
+import { zeigeBild } from "./bild.js";
+import { holeFrage, holeSpieler, ladeLeiste } from "./daten.js";
+import { merkeFrage } from "./fragentext.js";
 import { zeigeKartenErgebnis } from "./zeitleiste.js";
 import { spiel } from "./zustand.js";
 
@@ -41,8 +43,14 @@ export async function zeigeErgebnis(r) {
   sperreWeiter(r.id);
   $("weiterButton").textContent = spiel.ziel ? "Nächster Song ⏭" : "Nächste Frage ⏭";
   if (spiel.ziel) return zeigeKartenErgebnis(r);
-  const [ich, ergebnis] = await Promise.all([holeSpieler(), hol(supabase.rpc("round_results", { p_round_id: r.id }))]);
+  const [ich, ergebnis, frage] = await Promise.all([
+    holeSpieler(),
+    hol(supabase.rpc("round_results", { p_round_id: r.id })),
+    holeFrage(r.question_id),
+  ]);
   if (spiel.runde?.id !== r.id) return;
+  merkeFrage(frage);
+  zeigeBild(frage, r);
   spiel.ergebnisRunde = r.id;
   const antworten = ergebnis.answers || [];
   const { text, schrift, karte } = await ergebnisText(

@@ -1,5 +1,6 @@
 // Welche Ansicht zu sehen ist, dazu Countdown und Pause
 import { $, zeige } from "../dom.js";
+import { haengeBildUm, schaerfeBild } from "./bild.js";
 import { spiel } from "./zustand.js";
 
 let zeitRunde = null;
@@ -14,6 +15,7 @@ export function zeigeCountdown(sec) {
   }
   zeitMax = Math.max(zeitMax, sec, 1);
   $("timebar").style.setProperty("--p", Math.max(0, Math.min(1, sec / zeitMax)));
+  if (spiel.runde && !spiel.runde.revealed_at) schaerfeBild(sec);
   $("countdown").parentElement.classList.toggle("urgent", sec <= 10);
   $("timebar").classList.toggle("urgent", sec <= 10);
 }
@@ -23,13 +25,17 @@ const ANSICHTEN = ["loading", "question", "waiting", "result", "finished"];
 const IM_SPIEL = ["question", "waiting", "result"];
 
 export function wechsleZu(ansicht) {
+  document.body.classList.remove("tippt");
   for (const a of ANSICHTEN) zeige(a, a === ansicht);
-  zeige("pauseButton", IM_SPIEL.includes(ansicht));
+  const imSpiel = IM_SPIEL.includes(ansicht);
+  zeige("pauseButton", imSpiel);
+  if (imSpiel) haengeBildUm(ansicht);
 }
 
 // Die richtige Antwort löst sofort auf: ein schon gezeigtes Ergebnis nicht wieder verdecken
-export function antwortDrin() {
+export function antwortDrin(tipp) {
   spiel.beantwortet = true;
+  $("waitingText").textContent = `${tipp ? `Dein Tipp: ${tipp}. ` : ""}Warte auf die Auflösung …`;
   if (!spiel.runde?.revealed_at) {
     wechsleZu("waiting");
   }

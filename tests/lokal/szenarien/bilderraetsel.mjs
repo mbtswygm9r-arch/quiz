@@ -31,18 +31,12 @@ szenario(async (s) => {
     await s.mk(undefined, "c"),
     await s.mk(undefined, "d"),
   ];
-  const netz = [];
-  for (const p of ps)
-    p.on("request", (r) => {
-      if (/raum\.webp\?n/.test(r.url())) netz.push(r.url());
-    });
   const code = await erstelleLobby(tv, { image: 2 }, 20);
   await treteBei(ps[0], code, "Anna");
   await treteBei(ps[1], code, "Ben");
   await treteBei(ps[2], code, "Mehmet");
   await treteBei(ps[3], code, "Jule");
   await starteQuiz(tv, ps);
-  netz.length = 0;
   await tv.waitForTimeout(700);
   const a = await sch(tv);
   await tv.screenshot({ path: bildpfad("bilderraetsel-1") });
@@ -52,7 +46,7 @@ szenario(async (s) => {
     "Frage passt " + (await tv.evaluate(() => document.documentElement.scrollHeight - innerHeight)),
   );
   pruefe(a > 1 && a <= 7, "Start grob " + a);
-  pruefe((await ps[0].locator("#question img,#question canvas").count()) === 0, "Handy ohne Bild");
+  pruefe((await ps[0].locator("#question #bild canvas").count()) === 1, "Handy zeigt das Bild auch");
   await tv.waitForTimeout(7000);
   const b = await sch(tv);
   pruefe(b > a && b <= 26, "schärfer " + b);
@@ -105,5 +99,4 @@ szenario(async (s) => {
   pruefe((await sch(tv)) > 100, "beide fertig, sofort scharf");
   await tv.click("#nextButton");
   await tv.waitForSelector("#end:not(.hidden)");
-  pruefe(!netz.length, "Handys laden kein Bild");
 });

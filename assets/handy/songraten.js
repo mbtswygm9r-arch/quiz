@@ -1,12 +1,8 @@
-// Stufen beim Songraten und bei Rapzitaten: bisherige Tipps und Songsuche
+// Stufen beim Songraten und bei Rapzitaten: bisherige Tipps und Warten auf die nächste Stufe
 import { STEP_S, sek } from "../clip.js";
-import { $, el, zeige } from "../dom.js";
-import { sucheSongs } from "../songsuche.js";
+import { $, el } from "../dom.js";
 import { wechsleZu } from "./ansicht.js";
 import { spiel } from "./zustand.js";
-
-let suchTimer = null;
-let suchNr = 0;
 
 const ERGEBNIS = { correct: ["✓", "ok"], artist: ["~", "fast"], wrong: ["✗", "bad"], skip: ["⏭", "skip"] };
 
@@ -50,37 +46,4 @@ export function zeigeStufeWarten(tries, letzteStufe, zitat) {
       ? "Das war die letzte Stufe. Gleich kommt die Auflösung."
       : `Sobald alle getippt oder geskippt haben, ${zitat ? `kommen ${spiel.runde?.step === 1 ? 4 : 2} Antworten zur Auswahl` : "kommt ein längerer Ausschnitt"}.`;
   wechsleZu("waiting");
-}
-
-export function leereVorschlaege() {
-  clearTimeout(suchTimer);
-  suchNr++;
-  $("vorschlaege").replaceChildren();
-  zeige("vorschlaege", false);
-}
-
-export function suchen() {
-  leereVorschlaege();
-  const begriff = $("textAnswer").value.trim();
-  if (begriff.length < 2) return;
-  const my = suchNr;
-  suchTimer = setTimeout(async () => {
-    const treffer = await sucheSongs(begriff);
-    if (my !== suchNr || !treffer?.length) return;
-    $("vorschlaege").replaceChildren(
-      ...treffer.map((t) => {
-        const b = el("button");
-        b.type = "button";
-        b.append(el("b", null, t.title), el("span", null, t.artist));
-        b.onclick = () => {
-          spiel.gewaehlt = t;
-          $("textAnswer").value = `${t.title} – ${t.artist}`;
-          leereVorschlaege();
-          $("textAnswer").blur();
-        };
-        return b;
-      }),
-    );
-    zeige("vorschlaege");
-  }, 300);
 }

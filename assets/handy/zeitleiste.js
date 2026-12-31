@@ -16,6 +16,7 @@ export async function zeigeEinsortieren(r, key) {
   const legen = $("legenButton");
   $("qPill").textContent = `${karten.length} von ${target} Karten`;
   $("questionText").textContent = "Wann kam dieser Song raus?";
+  $("ansage").textContent = "Hör auf den Fernseher und tippe auf den Platz, an den der Song gehört.";
   $("questionText").classList.remove("zitat");
   zeige("zitatFrage", false);
   zeige("textForm", false);
@@ -61,7 +62,7 @@ export async function zeigeEinsortieren(r, key) {
 
 export function zeigeKarteLiegt() {
   $("waitingTitle").textContent = "Karte liegt";
-  $("waitingText").textContent = "Warte auf die Auflösung am TV …";
+  $("waitingText").textContent = "Warte auf die Auflösung …";
   wechsleZu("waiting");
   scrollTo(0, 0);
 }

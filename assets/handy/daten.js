@@ -34,9 +34,17 @@ export async function holeSpieler() {
 }
 
 export async function ladeZiel() {
-  if (spiel.ziel === undefined)
-    spiel.ziel =
-      (await hol(supabase.from("lobbies").select("*").eq("id", spiel.lobbyId).single())).timeline_target ?? null;
+  if (spiel.ziel !== undefined) return;
+  const lobby = await hol(supabase.from("lobbies").select("*").eq("id", spiel.lobbyId).single());
+  spiel.zeitlimit = lobby.time_limit_s || 40;
+  spiel.ziel = lobby.timeline_target ?? null;
+}
+
+let frage = null;
+
+export async function holeFrage(id) {
+  if (frage?.id !== id) frage = await hol(supabase.from("questions").select("*").eq("id", id).single());
+  return frage;
 }
 
 export async function ladeLeiste() {

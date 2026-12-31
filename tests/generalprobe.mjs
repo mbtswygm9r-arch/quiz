@@ -191,8 +191,10 @@ async function antworte(p, i, stufe) {
           ),
           "Songsuche liefert Vorschläge",
         )
-      )
+      ) {
         await v.click(T);
+        return "Vorschlag";
+      }
     } else await p.fill("#textAnswer", "ganz falsch", T);
     await p.click("#textSubmit", T);
     return "text";

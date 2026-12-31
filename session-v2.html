@@ -17,18 +17,23 @@
 <link rel="modulepreload" href="assets/echtzeit.js">
 <link rel="modulepreload" href="assets/geraet.js">
 <link rel="modulepreload" href="assets/handy/ansicht.js">
+<link rel="modulepreload" href="assets/handy/bild.js">
+<link rel="modulepreload" href="assets/pixelbild.js">
 <link rel="modulepreload" href="assets/handy/zustand.js">
 <link rel="modulepreload" href="assets/handy/daten.js">
 <link rel="modulepreload" href="assets/handy/ergebnis.js">
 <link rel="modulepreload" href="assets/statistik.js">
 <link rel="modulepreload" href="assets/fragearten.js">
+<link rel="modulepreload" href="assets/handy/fragentext.js">
 <link rel="modulepreload" href="assets/handy/zeitleiste.js">
 <link rel="modulepreload" href="assets/zeitleiste.js">
 <link rel="modulepreload" href="assets/handy/antworten.js">
+<link rel="modulepreload" href="assets/vorschlaege.js">
 <link rel="modulepreload" href="assets/handy/runde.js">
 <link rel="modulepreload" href="assets/clip.js">
 <link rel="modulepreload" href="assets/handy/melden.js">
 <link rel="modulepreload" href="assets/handy/songraten.js">
+<link rel="modulepreload" href="assets/handy/suche.js">
 <link rel="modulepreload" href="assets/songsuche.js">
 <link rel="modulepreload" href="assets/handy/naechste-runde.js">
 </head>
@@ -46,8 +51,10 @@
 <p class="countdown"><span id="countdown">40</span> s</p>
 </div>
 <div id="timebar" class="timebar"><i></i></div>
+<div id="bild" class="hidden"></div>
 <p id="zitatFrage" class="kicker hidden">Frei übersetzt: Wer rappt das?</p>
 <p id="questionText"></p>
+<p id="ansage"></p>
 <div id="options"></div>
 <form id="textForm" class="text-answer hidden" autocomplete="off">
 <input id="textAnswer" maxlength="200" placeholder="Deine Antwort" enterkeyhint="send" autocapitalize="off" autocorrect="off" spellcheck="false">
@@ -65,11 +72,13 @@
 <div id="waiting" class="card state hidden">
 <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
 <div class="big" id="waitingTitle">Antwort ist drin</div>
-<p class="lead" id="waitingText">Warte auf die Auflösung am TV …</p>
+<p class="lead" id="waitingText">Warte auf die Auflösung …</p>
+<p class="nochmal-lesen"></p>
 <ul id="tippsWarten" class="tipps"></ul>
 </div>
 <div id="result" class="card state hidden">
 <p id="resultText"></p>
+<p class="nochmal-lesen"></p>
 <div id="solution" class="loesung"></div>
 <p class="stand"></p>
 <button type="button" id="weiterButton" class="ghost">Nächste Frage ⏭</button>

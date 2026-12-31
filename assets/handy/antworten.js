@@ -3,10 +3,12 @@ import { hol } from "../db.js";
 import { supabase } from "../db-spiel.js";
 import { $, el } from "../dom.js";
 import { fehlertext } from "../netz.js";
+import { ladeListe } from "../vorschlaege.js";
 import { zeitKarte } from "../zeitleiste.js";
 import { antwortDrin } from "./ansicht.js";
 import { lade } from "./runde.js";
-import { leereVorschlaege, suchen, zeigeStufeWarten } from "./songraten.js";
+import { zeigeStufeWarten } from "./songraten.js";
+import { leereVorschlaege, suche } from "./suche.js";
 import { spiel } from "./zustand.js";
 
 export function ladeOptionen({ r, zitat }) {
@@ -61,13 +63,17 @@ export function baueEingabe(f) {
   const songSuche = steps && !zitat;
   spiel.gewaehlt = null;
   leereVorschlaege();
-  $("textAnswer").oninput = songSuche
+  if (steps && tippen) ladeListe(zitat ? "rapper" : "songs");
+  $("textAnswer").oninput = steps
     ? () => {
         spiel.gewaehlt = null;
-        suchen();
+        suche(zitat);
       }
     : null;
-  $("textAnswer").placeholder = zitat ? "Welcher Rapper?" : steps ? "Song suchen …" : "Deine Antwort";
+  $("textAnswer").placeholder = zitat ? "Rapper suchen …" : steps ? "Song suchen …" : "Deine Antwort";
+  // Mit Vorschlägen ist das Absenden von Hand nur der Notweg
+  $("textSubmit").classList.toggle("ghost", steps);
+  $("textSubmit").textContent = steps ? "So abschicken" : "Absenden";
   if (!tippen) return;
   const sperre = (an) => {
     $("textAnswer").disabled = an;
@@ -93,7 +99,7 @@ export function baueEingabe(f) {
     if (spiel.gezeigterStand !== key) return;
     if (istAngekommen(error)) {
       $("textAnswer").blur();
-      return antwortDrin();
+      return antwortDrin(error ? "" : text);
     }
     $("answerError").textContent = fehlertext(error);
     if (!istZuSpaet(error)) sperre(false);
@@ -121,7 +127,7 @@ async function waehleOption({ steps, ...f }, optionId, knopf) {
   });
   $("answerError").textContent = "";
   const { error } = await supabase.rpc("submit_answer", { p_round_id: f.r.id, p_option_id: optionId });
-  if (istAngekommen(error)) return steps ? stufeFertig(f) : antwortDrin();
+  if (istAngekommen(error)) return steps ? stufeFertig(f) : antwortDrin(error ? "" : knopf.textContent);
   $("answerError").textContent = fehlertext(error);
   if (!istZuSpaet(error))
     knoepfe.forEach((x) => {

@@ -27,6 +27,8 @@ const SZENARIEN = [
   ...["tvreload", "lobbyweg", "zeitab", "tippen", "beitritt"].map((s) => ["stoerungen", "spieldaten", s]),
   ...["ausfall", "tontest", "uhr", "platz"].map((s) => ["technik", "spieldaten", s]),
   ["ton", "spieldaten"],
+  ...["multiple_choice", "music", "music_steps", "quote"].map((art) => ["handy", "spieldaten", art]),
+  ["handy", "bilderraetsel", "image"],
   ["abend", "abend"],
   ...[1, 4].map((n) => ["zeitleiste", "zeitleiste", n]),
   ["erste-antwort", "spieldaten"],

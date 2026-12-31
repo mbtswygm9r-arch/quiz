@@ -13,6 +13,8 @@ export const spiel = {
   // --- Modus Zeitleiste: Song in die eigenen Karten einsortieren ---
   // ziel = Karten zum Gewinnen, null = normales Quiz; steht fest, sobald das Spiel läuft
   ziel: undefined,
+  // Sekunden je Frage, danach richtet sich die Schärfe der Bilder
+  zeitlimit: 40,
   // letzte Uhrzeit vom Fernseher
   letzteZeit: 0,
 };
