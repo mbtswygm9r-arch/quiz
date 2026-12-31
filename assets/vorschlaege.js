@@ -1,48 +1,104 @@
 // Vorschläge beim Tippen aus den mitgelieferten Listen (assets/listen, gebaut von werkzeug/suchlisten.py).
 // Sie enthalten den ganzen Bestand in fester Reihenfolge und verraten deshalb nichts über die laufende Frage.
-export const MAX=5;
-const norm=t=>String(t||"").toLowerCase().replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue").replace(/ß/g,"ss").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/['’.!?]/g,"").replace(/[^a-z0-9$]+/g," ").trim();
-const eng=t=>norm(t).replace(/ /g,"");
-const listen={};
-function lade(name){
-return listen[name]??=fetch(`assets/listen/${name}.txt`).then(r=>{if(!r.ok)throw new Error("Liste fehlt: "+r.status);return r.text()})
-.then(t=>t.trim().split("\n").map(z=>{const[title,artist]=z.split("\t");return{title,artist,t:" "+norm(title),te:eng(title),a:" "+norm(artist)}}))
-.catch(e=>{delete listen[name];throw e});
+export const MAX = 5;
+
+const UMLAUTE = { ä: "ae", ö: "oe", ü: "ue", ß: "ss" };
+
+const normal = (text) =>
+  String(text || "")
+    .toLowerCase()
+    .replace(/[äöüß]/g, (c) => UMLAUTE[c])
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/['’.!?]/g, "")
+    .replace(/[^a-z0-9$]+/g, " ")
+    .trim();
+const ohneLuecken = (text) => normal(text).replace(/ /g, "");
+
+// Wörter haben ein Leerzeichen davor, so findet " wort" nur Wortanfänge
+function leseZeile(zeile) {
+  const [title, artist] = zeile.split("\t");
+  return {
+    title,
+    artist,
+    titelWoerter: " " + normal(title),
+    titelEng: ohneLuecken(title),
+    kuenstlerWoerter: " " + normal(artist),
+  };
 }
-export function ladeListe(name){lade(name).catch(()=>{})}
+
+const listen = {};
+
+async function holeListe(name) {
+  const antwort = await fetch(`assets/listen/${name}.txt`);
+  if (!antwort.ok) throw new Error("Liste fehlt: " + antwort.status);
+  return (await antwort.text()).trim().split("\n").map(leseZeile);
+}
+
+// Jede Liste nur einmal laden, nach einem Fehler aber neu versuchen
+function lade(name) {
+  listen[name] ??= holeListe(name).catch((e) => {
+    delete listen[name];
+    throw e;
+  });
+  return listen[name];
+}
+
+export function ladeListe(name) {
+  lade(name).catch(() => {});
+}
+
+// Höchstens ein Buchstabe vertauscht, zu viel oder zu wenig?
+function fastGleich(a, b) {
+  let anfang = 0;
+  let endeA = a.length;
+  let endeB = b.length;
+  while (anfang < endeA && anfang < endeB && a[anfang] === b[anfang]) anfang++;
+  while (endeA > anfang && endeB > anfang && a[endeA - 1] === b[endeB - 1]) {
+    endeA--;
+    endeB--;
+  }
+  return endeA - anfang <= 1 && endeB - anfang <= 1;
+}
 
 // Ein Tippfehler ist erlaubt, sobald vier Buchstaben da sind
-function fastAnfang(q,wort){
-if(q.length<4)return false;
-for(let l=q.length-1;l<=q.length+1;l++){
-const w=wort.slice(0,l);if(w.length<l)continue;
-let i=0,a=q.length,b=w.length;
-while(i<a&&i<b&&q[i]===w[i])i++;
-while(a>i&&b>i&&q[a-1]===w[b-1]){a--;b--}
-if(a-i<=1&&b-i<=1)return true;
-}
-return false;
+function fastAnfang(begriff, wort) {
+  if (begriff.length < 4) return false;
+  return [-1, 0, 1]
+    .map((mehr) => begriff.length + mehr)
+    .some((laenge) => wort.length >= laenge && fastGleich(begriff, wort.slice(0, laenge)));
 }
 
-export async function sucheRapper(begriff){
-const alle=await lade("rapper"),q=norm(begriff),e=eng(begriff);
-if(e.length<2)return[];
-let t=alle.filter(x=>x.te.startsWith(e));
-t=t.concat(alle.filter(x=>!t.includes(x)&&x.t.includes(" "+q)));
-if(!t.length)t=alle.filter(x=>fastAnfang(e,x.te)||x.t.trim().split(" ").some(w=>fastAnfang(e,w)));
-return t.slice(0,MAX).map(x=>({title:x.title}));
+export async function sucheRapper(begriff) {
+  const alle = await lade("rapper");
+  const woerter = normal(begriff);
+  const eng = ohneLuecken(begriff);
+  if (eng.length < 2) return [];
+  const vorn = alle.filter((x) => x.titelEng.startsWith(eng));
+  let treffer = [...vorn, ...alle.filter((x) => !vorn.includes(x) && x.titelWoerter.includes(" " + woerter))];
+  if (!treffer.length)
+    treffer = alle.filter((x) => [x.titelEng, ...x.titelWoerter.trim().split(" ")].some((w) => fastAnfang(eng, w)));
+  return treffer.slice(0, MAX).map(({ title }) => ({ title }));
 }
 
-// Titel zuerst. Songs eines Künstlers nur, wenn es mehrere davon gibt, sonst wäre der Künstler schon die Lösung
-export async function sucheSongliste(begriff){
-const alle=await lade("songs"),q=norm(begriff),e=eng(begriff);
-if(e.length<2)return[];
-let t=alle.filter(x=>x.te.startsWith(e));
-if(t.length<MAX)t=t.concat(alle.filter(x=>!t.includes(x)&&x.t.includes(" "+q)));
-if(t.length<MAX){
-const woerter=q.split(" "),k=alle.filter(x=>!t.includes(x)&&woerter.every(w=>(x.a+x.t).includes(" "+w)));
-if(k.length>=4||woerter.length>1&&k.some(x=>!x.a.includes(" "+q)))t=t.concat(k);
+// Songs, bei denen jedes Wort im Titel oder Künstler vorkommt. Nur wenn es mehrere davon gibt oder auch der Titel
+// gemeint ist, sonst wäre der Künstler schon die Lösung
+function sucheMitKuenstler(songs, begriff) {
+  const woerter = begriff.split(" ");
+  const treffer = songs.filter((x) => woerter.every((w) => (x.kuenstlerWoerter + x.titelWoerter).includes(" " + w)));
+  const titelGemeint = woerter.length > 1 && treffer.some((x) => !x.kuenstlerWoerter.includes(" " + begriff));
+  return treffer.length >= 4 || titelGemeint ? treffer : [];
 }
-if(!t.length)t=alle.filter(x=>fastAnfang(e,x.te));
-return t.slice(0,MAX).map(({title,artist})=>({title,artist}));
+
+export async function sucheSongliste(begriff) {
+  const alle = await lade("songs");
+  const woerter = normal(begriff);
+  const eng = ohneLuecken(begriff);
+  if (eng.length < 2) return [];
+  let treffer = alle.filter((x) => x.titelEng.startsWith(eng));
+  const uebrige = () => alle.filter((x) => !treffer.includes(x));
+  if (treffer.length < MAX) treffer = [...treffer, ...uebrige().filter((x) => x.titelWoerter.includes(" " + woerter))];
+  if (treffer.length < MAX) treffer = [...treffer, ...sucheMitKuenstler(uebrige(), woerter)];
+  if (!treffer.length) treffer = alle.filter((x) => fastAnfang(eng, x.titelEng));
+  return treffer.slice(0, MAX).map(({ title, artist }) => ({ title, artist }));
 }

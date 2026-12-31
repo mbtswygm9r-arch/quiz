@@ -1,0 +1,28 @@
+{
+  "name": "deutschrap-quiz",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "node --test \"tests/einheit/*.test.js\"",
+    "test:lokal": "node tests/lokal/alle.mjs",
+    "preload": "node werkzeug/modulepreload.mjs",
+    "preload:check": "node werkzeug/modulepreload.mjs --check",
+    "alt": "node werkzeug/alte-fernseher.mjs",
+    "alt:check": "npm run alt && git diff --exit-code --stat -- tv.html assets/alt"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "pg": "^8.23.1",
+    "playwright": "^1.63.0",
+    "prettier": "^3.10.3"
+  }
+}

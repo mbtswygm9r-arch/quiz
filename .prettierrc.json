@@ -1,0 +1,4 @@
+{
+  "printWidth": 120,
+  "overrides": [{ "files": ["assets/start.js", "werkzeug/stuetzen.js"], "options": { "trailingComma": "none" } }]
+}

@@ -1,0 +1,9 @@
+assets/alt/
+assets/vendor/
+assets/qrcode.js
+assets/listen/
+assets/style.css
+supabase/
+*.html
+*.md
+.github/

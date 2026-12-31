@@ -1,0 +1,13 @@
+insert into auth.users values('99999999-0000-0000-0000-000000000009','admin@test',now(),false);
+insert into public.admins values('admin@test') on conflict do nothing;
+do $$ begin perform set_config('request.jwt.claim.sub','99999999-0000-0000-0000-000000000009',false);
+perform admin_save_quote(null,'Testzeile Nummer '||n||' steht hier, ist etwas länger und reimt sich trotzdem nicht',array['Kool Savas','Savas'],array['Sido','Bushido','Azad'],'Testsong '||n) from generate_series(1,6) n; end $$;
+insert into questions(display_text,quiz_type,answer_mode) select 'Welche der vier Antworten ist in dieser etwas längeren Beispielfrage Nummer '||n||' richtig?','multiple_choice','choice' from generate_series(1,6) n;
+insert into question_options(question_id,option_text,is_correct,sort_order) select id,o,o='Ja, genau diese Antwort',k from questions,unnest(array['Ja, genau diese Antwort','Nein','Eine deutlich längere Antwort mit Donaudampfschifffahrtsgesellschaft','Vielleicht']) with ordinality x(o,k) where quiz_type='multiple_choice';
+insert into questions(display_text,quiz_type,answer_mode) select 'Freitextfrage '||n||'?','multiple_choice','text' from generate_series(1,6) n;
+insert into questions(display_text,quiz_type,answer_mode,media_type,image_url) select 'Bilderrätsel '||n||'?','image',case when n%2=0 then 'text' else 'choice' end,'image','/assets/bilder/raum.webp' from generate_series(1,6) n;
+insert into questions(display_text,quiz_type,answer_mode,media_type,media_url,media_duration_s) select 'Musikfrage '||n||'?','music',case when n%2=0 then 'text' else 'choice' end,'apple','/clip.wav',case when n>3 then 3 end from generate_series(1,6) n;
+insert into questions(display_text,quiz_type,answer_mode,media_type,media_url,difficulty) select 'Welcher Song ist das?','music_steps','text','apple','/clip.wav',n from generate_series(1,5) n;
+insert into question_options(question_id,option_text,is_correct,sort_order) select id,o,o='Ja',k from questions,unnest(array['Ja','Nein','Vielleicht','Weiß nicht']) with ordinality x(o,k) where quiz_type in('image','music') and answer_mode='choice';
+insert into question_answers(question_id,answer_text) select id,'Bushido' from questions where answer_mode='text' and quiz_type in('multiple_choice','image','music');
+insert into question_answers(question_id,answer_text,artist) select id,'Mein Block','Sido' from questions where quiz_type='music_steps';

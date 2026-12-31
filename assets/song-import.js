@@ -249,17 +249,28 @@ Coup
 Frauenarzt`;
 
 export function norm(t) {
-  return (t || "").toLowerCase()
-    .replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
-    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, " ").trim();
+  return (t || "")
+    .toLowerCase()
+    .replace(/ä/g, "ae")
+    .replace(/ö/g, "oe")
+    .replace(/ü/g, "ue")
+    .replace(/ß/g, "ss")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
 }
 
-const teile = name => (name || "").split(/,|;|&|\bfeat\.?|\bft\.?|\bx\b|\bund\b/i).map(norm).filter(Boolean);
+const teile = (name) =>
+  (name || "")
+    .split(/,|;|&|\bfeat\.?|\bft\.?|\bx\b|\bund\b/i)
+    .map(norm)
+    .filter(Boolean);
 
 // "Künstler" = beliebteste Songs, "Künstler - Titel" = genau dieser Song
 export function leseZeilen(text) {
-  const gesehen = new Set(), zeilen = [];
+  const gesehen = new Set();
+  const zeilen = [];
   for (const roh of text.split("\n")) {
     const z = roh.trim();
     if (!z) continue;
@@ -276,7 +287,10 @@ export function leseZeilen(text) {
 export function suchUrl(zeile) {
   const p = new URLSearchParams({
     term: zeile.titel ? `${zeile.kuenstler.split(/[,;]/)[0]} ${titelKurz(zeile.titel)}` : zeile.kuenstler,
-    media: "music", entity: "song", country: "DE", limit: zeile.titel ? "25" : "200",
+    media: "music",
+    entity: "song",
+    country: "DE",
+    limit: zeile.titel ? "25" : "200",
   });
   if (!zeile.titel) p.set("attribute", "artistTerm");
   return "https://itunes.apple.com/search?" + p;
@@ -295,9 +309,9 @@ export function titelKurz(t) {
   return songname(ohneGast(t).replace(/\s+-\s+[^-]*\b(unplugged|original|remix|live|extended|präsentiert)\b.*$/i, ""));
 }
 
-const ZUSATZ = /[([-].*\b(remix|rmx|live|instrumental|karaoke|sped up|slowed|nightcore|akustik|acoustic|unplugged|orchester|mixed|a cappella|acapella)\b/i;
+const ZUSATZ =
+  /[([-].*\b(remix|rmx|live|instrumental|karaoke|sped up|slowed|nightcore|akustik|acoustic|unplugged|orchester|mixed|a cappella|acapella)\b/i;
 const KEIN_SONG = /\b(skit|intro|outro|interlude|snippet|karaoke|instrumental)\b/i;
-
 
 function passtKuenstler(track, kuenstler) {
   const ziel = norm(kuenstler);
@@ -312,7 +326,7 @@ export function teiltKuenstler(track, kuenstler) {
   if (passtKuenstler(track, kuenstler)) return true;
   if (ALIAS[norm(track.artistName)] === norm(kuenstler)) return true;
   const da = teile(track.artistName);
-  return teile(kuenstler).some(k => da.includes(k) || k === norm(track.artistName));
+  return teile(kuenstler).some((k) => da.includes(k) || k === norm(track.artistName));
 }
 
 export function schluessel(titel, kuenstler) {
@@ -321,20 +335,23 @@ export function schluessel(titel, kuenstler) {
 }
 
 const RAP = /hip-hop|rap|dirty south/i;
-const istRap = t => RAP.test(t.primaryGenreName || "");
+const istRap = (t) => RAP.test(t.primaryGenreName || "");
 
 // Es gibt Künstler mit gleichem Namen: gemeint ist der mit den meisten Rap-Titeln, null wenn keiner rappt
 export function kuenstlerId(ergebnisse, kuenstler) {
   const zahl = new Map();
   for (const t of ergebnisse || [])
-    if (t.artistId && istRap(t) && norm(t.artistName) === norm(kuenstler)) zahl.set(t.artistId, (zahl.get(t.artistId) || 0) + 1);
+    if (t.artistId && istRap(t) && norm(t.artistName) === norm(kuenstler))
+      zahl.set(t.artistId, (zahl.get(t.artistId) || 0) + 1);
   return [...zahl].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
 
 // Künstler der Liste, bei "Celo & Abdi" auch jeder einzeln
-const DEUTSCHRAP = new Set([...STARTLISTE.split("\n"), "Absolute Beginner"].flatMap(k => [norm(k), ...teile(k)]));
-const DE_WORT = /\b(der|die|das|den|dem|ein|eine|ich|du|er|wir|ihr|sie|mein|dein|nicht|kein|und|oder|mit|von|zu|im|am|auf|ist|bin|bist|wie|was|wenn|nur|so)\b/;
-const EN_WORT = /\b(the|you|your|my|me|i|we|are|is|it|this|that|with|love|don t|can t|i m|of|and|to|for|on|in|no|never|when|what)\b/g;
+const DEUTSCHRAP = new Set([...STARTLISTE.split("\n"), "Absolute Beginner"].flatMap((k) => [norm(k), ...teile(k)]));
+const DE_WORT =
+  /\b(der|die|das|den|dem|ein|eine|ich|du|er|wir|ihr|sie|mein|dein|nicht|kein|und|oder|mit|von|zu|im|am|auf|ist|bin|bist|wie|was|wenn|nur|so)\b/;
+const EN_WORT =
+  /\b(the|you|your|my|me|i|we|are|is|it|this|that|with|love|don t|can t|i m|of|and|to|for|on|in|no|never|when|what)\b/g;
 
 // Sprache kennt iTunes nicht. Auffällig sind fremde Schriftzeichen, Sprachfassungen und rein englische Titel
 export function fremdsprachig(titel) {
@@ -346,16 +363,18 @@ export function fremdsprachig(titel) {
 
 // "ja" = deutscher Rap, "pruefen" = Mensch muss entscheiden, "nein" = kein Rap
 export function deutschrap(track, id) {
-  const namen = teile(track.artistName), ganz = norm(track.artistName);
+  const namen = teile(track.artistName);
+  const ganz = norm(track.artistName);
   const bekannt = DEUTSCHRAP.has(ganz) || DEUTSCHRAP.has(namen[0]);
   // gleicher Künstler wie die Rap-Titel: auch seine Pop-Songs zählen
   const rap = istRap(track) || (id && track.artistId === id);
-  if (!rap) return bekannt || namen.some(n => DEUTSCHRAP.has(n)) ? "pruefen" : "nein";
+  if (!rap) return bekannt || namen.some((n) => DEUTSCHRAP.has(n)) ? "pruefen" : "nein";
   if (fremdsprachig(track.trackName)) return "pruefen";
-  return bekannt || namen.some(n => DEUTSCHRAP.has(n)) ? "ja" : "pruefen";
+  return bekannt || namen.some((n) => DEUTSCHRAP.has(n)) ? "ja" : "pruefen";
 }
 
-const adresse = (pfad, werte) => `https://itunes.apple.com/${pfad}?` + new URLSearchParams({ country: "DE", limit: "200", ...werte });
+const adresse = (pfad, werte) =>
+  `https://itunes.apple.com/${pfad}?` + new URLSearchParams({ country: "DE", limit: "200", ...werte });
 
 // Songs zu einem Künstler oder zu Alben (mehrere ids mit Komma). Die Suche von iTunes lässt alle Titel
 // mit "Explicit"-Kennzeichnung weg, hier sind sie dabei
@@ -366,26 +385,39 @@ export function lookupUrl(id) {
 function alsSong(t, id) {
   return {
     deutschrap: deutschrap(t, id),
-    titel: titelKurz(t.trackName), langtitel: ohneGast(t.trackName), kuenstler: t.artistName, album: t.collectionName || "",
+    titel: titelKurz(t.trackName),
+    langtitel: ohneGast(t.trackName),
+    kuenstler: t.artistName,
+    album: t.collectionName || "",
     jahr: Number((t.releaseDate || "").slice(0, 4)) || null,
-    previewUrl: t.previewUrl, bild: t.artworkUrl100 || t.artworkUrl60 || "", link: t.trackViewUrl || "",
+    previewUrl: t.previewUrl,
+    bild: t.artworkUrl100 || t.artworkUrl60 || "",
+    link: t.trackViewUrl || "",
     zensiert: t.trackExplicitness === "cleaned",
   };
 }
 // Künstler, die im Quiz nicht vorkommen sollen, auch nicht als Gast
 const UNERWUENSCHT = /\b(fettes brot|(die )?fantastischen? (vier|4)|fanta (vier|4)|seeed)\b/;
-const erwuenscht = t => !UNERWUENSCHT.test(norm(`${t.artistName} ${t.trackName}`));
+const erwuenscht = (t) => !UNERWUENSCHT.test(norm(`${t.artistName} ${t.trackName}`));
 
-const brauchbar = t => t.previewUrl && t.trackName && /^https:\/\/[^/]+\.apple\.com\//.test(t.previewUrl) && norm(titelKurz(t.trackName)) && erwuenscht(t);
-const sonderfassung = titel => ZUSATZ.test(titel) || KEIN_SONG.test(titel);
+const brauchbar = (t) =>
+  t.previewUrl &&
+  t.trackName &&
+  /^https:\/\/[^/]+\.apple\.com\//.test(t.previewUrl) &&
+  norm(titelKurz(t.trackName)) &&
+  erwuenscht(t);
+const sonderfassung = (titel) => ZUSATZ.test(titel) || KEIN_SONG.test(titel);
 
 // Macht aus einer iTunes-Antwort höchstens `max` brauchbare Songs, Reihenfolge wie von Apple geliefert
 export function waehleSongs(ergebnisse, zeile, max) {
-  const songs = new Map(), id = kuenstlerId(ergebnisse, zeile.kuenstler);
+  const songs = new Map();
+  const id = kuenstlerId(ergebnisse, zeile.kuenstler);
   for (const t of ergebnisse || []) {
     if (!brauchbar(t) || sonderfassung(t.trackName) || !passtKuenstler(t, zeile.kuenstler)) continue;
     if (t.artistId !== id && norm(t.artistName) === norm(zeile.kuenstler)) continue;
-    const song = alsSong(t, id), key = schluessel(song.titel, song.kuenstler), alt = songs.get(key);
+    const song = alsSong(t, id);
+    const key = schluessel(song.titel, song.kuenstler);
+    const alt = songs.get(key);
     if (song.deutschrap === "nein") continue;
     // unzensierte Fassung gewinnt, behält aber den Platz in der Reihenfolge
     if (!alt || (alt.zensiert && !song.zensiert)) songs.set(key, song);
@@ -396,27 +428,39 @@ export function waehleSongs(ergebnisse, zeile, max) {
 // Sucht einen bestimmten Titel in einer iTunes-Antwort. Ist ein Remix oder Live-Mitschnitt gemeint,
 // zuerst genau diese Fassung, sonst das Original.
 export function findeTitel(ergebnisse, kuenstler, titel) {
-  const eng = t => norm(t).replace(/ /g, "");
-  const kurz = eng(titelKurz(titel)), ganz = eng(ohneGast(titel)), sonder = sonderfassung(titel);
+  const eng = (t) => norm(t).replace(/ /g, "");
+  const kurz = eng(titelKurz(titel));
+  const ganz = eng(ohneGast(titel));
+  const sonder = sonderfassung(titel);
   const id = kuenstlerId(ergebnisse, kuenstler.split(/[,;]/)[0]);
-  const rang = t => {
+  const rang = (t) => {
     const s = sonderfassung(t.trackName);
     if (sonder && eng(ohneGast(t.trackName)) === ganz) return 0;
     return s ? -1 : eng(titelKurz(t.trackName)) === kurz ? 1 : -1;
   };
   const wert = { ja: 0, pruefen: 1, nein: 2 };
-  return (ergebnisse || [])
-    .filter(t => brauchbar(t) && teiltKuenstler(t, kuenstler) && rang(t) >= 0)
-    .map(t => ({ rang: rang(t), song: alsSong(t, id) }))
-    .sort((a, b) => a.rang - b.rang || wert[a.song.deutschrap] - wert[b.song.deutschrap] || a.song.zensiert - b.song.zensiert)[0]?.song ?? null;
+  return (
+    (ergebnisse || [])
+      .filter((t) => brauchbar(t) && teiltKuenstler(t, kuenstler) && rang(t) >= 0)
+      .map((t) => ({ rang: rang(t), song: alsSong(t, id) }))
+      .sort(
+        (a, b) =>
+          a.rang - b.rang || wert[a.song.deutschrap] - wert[b.song.deutschrap] || a.song.zensiert - b.song.zensiert,
+      )[0]?.song ?? null
+  );
 }
 
 // Plant die Abfragen: Titel desselben Künstlers werden zusammen gesucht
 export function planeAbfragen(zeilen) {
-  const titel = new Map(), plan = [];
+  const titel = new Map();
+  const plan = [];
   for (const z of zeilen) {
-    if (!z.titel) { plan.push({ kuenstler: z.kuenstler }); continue; }
-    const erster = z.kuenstler.split(/[,;]/)[0].trim(), key = norm(erster);
+    if (!z.titel) {
+      plan.push({ kuenstler: z.kuenstler });
+      continue;
+    }
+    const erster = z.kuenstler.split(/[,;]/)[0].trim();
+    const key = norm(erster);
     if (!titel.has(key)) titel.set(key, { kuenstler: erster, gruppe: [] });
     titel.get(key).gruppe.push(z);
   }
@@ -435,29 +479,36 @@ async function katalog(kuenstler, hole) {
   if (!id) {
     // nur "Explicit"-Titel: Die Songsuche ist leer, die Künstlersuche nicht
     const wer = await hole(adresse("search", { term: kuenstler, media: "music", entity: "musicArtist", limit: "10" }));
-    id = wer.find(k => istRap(k) && norm(k.artistName) === norm(kuenstler))?.artistId ?? null;
+    id = wer.find((k) => istRap(k) && norm(k.artistName) === norm(kuenstler))?.artistId ?? null;
   }
-  return { id, songs: id ? [...await hole(lookupUrl(id)), ...suche] : suche };
+  return { id, songs: id ? [...(await hole(lookupUrl(id))), ...suche] : suche };
 }
 
 // Alben, von denen noch nicht alle Titel bekannt sind
 async function restlicheAlben(id, songs, hole) {
   const da = new Map();
-  for (const t of songs) if (t.collectionId) da.set(t.collectionId, (da.get(t.collectionId) || new Set()).add(t.trackId));
+  for (const t of songs)
+    if (t.collectionId) da.set(t.collectionId, (da.get(t.collectionId) || new Set()).add(t.trackId));
   return (await hole(adresse("lookup", { id, entity: "album" })))
-    .filter(a => a.wrapperType === "collection" && !sonderfassung(a.collectionName || "") && (da.get(a.collectionId)?.size || 0) < a.trackCount)
-    .map(a => a.collectionId);
+    .filter(
+      (a) =>
+        a.wrapperType === "collection" &&
+        !sonderfassung(a.collectionName || "") &&
+        (da.get(a.collectionId)?.size || 0) < a.trackCount,
+    )
+    .map((a) => a.collectionId);
 }
 
 // Erledigt eine Abfrage aus dem Plan. `hole(url)` liefert die Ergebnisse von iTunes oder wirft einen Fehler.
 // Ergebnis: gefundene Songs, nicht gefundene Zeilen und Zeilen, die noch einzeln gesucht werden sollen.
 export async function sucheSongs(a, hole, max) {
   const songs = [];
-  const suche = (roh, zeilen) => zeilen.filter(z => {
-    const s = findeTitel(roh, z.kuenstler, z.titel);
-    if (s) songs.push(s);
-    return !s;
-  });
+  const suche = (roh, zeilen) =>
+    zeilen.filter((z) => {
+      const s = findeTitel(roh, z.kuenstler, z.titel);
+      if (s) songs.push(s);
+      return !s;
+    });
   if (!a.titel && !a.gruppe) {
     const gefunden = waehleSongs((await katalog(a.kuenstler, hole)).songs, a, max);
     return { songs: gefunden, ohne: gefunden.length ? [] : [a], spaeter: [] };
@@ -473,19 +524,29 @@ export async function sucheSongs(a, hole, max) {
   }
   // Gastauftritte stehen nicht beim Künstler, die findet nur die Suche nach dem Titel
   return a.gruppe
-    ? { songs, ohne: [], spaeter: fehlt.map(z => ({ ...z, nurSuche: true })) }
+    ? { songs, ohne: [], spaeter: fehlt.map((z) => ({ ...z, nurSuche: true })) }
     : { songs, ohne: fehlt, spaeter: [] };
 }
 
 // Datensätze für questions und question_answers (Songraten ab 0,5 s)
 export function alsFrage(song, id) {
   // Untertitel in Klammern zählt als zweite richtige Schreibweise
-  const antworten = [...new Set([song.titel, song.langtitel])].filter(a => norm(a));
+  const antworten = [...new Set([song.titel, song.langtitel])].filter((a) => norm(a));
   return {
     frage: {
-      id, display_text: "Wie heißt dieser Song?", quiz_type: "music_steps", answer_mode: "text",
-      media_type: "apple", media_url: song.previewUrl, media_start_s: 0,
+      id,
+      display_text: "Wie heißt dieser Song?",
+      quiz_type: "music_steps",
+      answer_mode: "text",
+      media_type: "apple",
+      media_url: song.previewUrl,
+      media_start_s: 0,
     },
-    antworten: antworten.map((answer_text, sort_order) => ({ question_id: id, answer_text, artist: song.kuenstler, sort_order })),
+    antworten: antworten.map((answer_text, sort_order) => ({
+      question_id: id,
+      answer_text,
+      artist: song.kuenstler,
+      sort_order,
+    })),
   };
 }
