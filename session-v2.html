@@ -23,8 +23,10 @@
 <p class="countdown"><span id="countdown">40</span> s</p>
 </div>
 <div id="timebar" class="timebar"><i></i></div>
+<div id="bild" class="hidden"></div>
 <p id="zitatFrage" class="kicker hidden">Frei übersetzt: Wer rappt das?</p>
 <p id="questionText"></p>
+<p id="ansage"></p>
 <div id="options"></div>
 <form id="textForm" class="text-answer hidden" autocomplete="off">
 <input id="textAnswer" maxlength="200" placeholder="Deine Antwort" enterkeyhint="send" autocapitalize="off" autocorrect="off" spellcheck="false">
@@ -42,11 +44,13 @@
 <div id="waiting" class="card state hidden">
 <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
 <div class="big" id="waitingTitle">Antwort ist drin</div>
-<p class="lead" id="waitingText">Warte auf die Auflösung am TV …</p>
+<p class="lead" id="waitingText">Warte auf die Auflösung …</p>
+<p class="nochmal-lesen"></p>
 <ul id="tippsWarten" class="tipps"></ul>
 </div>
 <div id="result" class="card state hidden">
 <p id="resultText"></p>
+<p class="nochmal-lesen"></p>
 <div id="solution" class="loesung"></div>
 <p class="stand"></p>
 <button type="button" id="weiterButton" class="ghost">Nächste Frage ⏭</button>
@@ -70,6 +74,8 @@ import{STEP_S,sek}from"./assets/clip.js";
 import{fehlertext,fetchMitFrist}from"./assets/netz.js";
 import{bleibWach}from"./assets/geraet.js";
 import{sucheSongs}from"./assets/songsuche.js";
+import{MAX,ladeListe,sucheRapper,sucheSongliste}from"./assets/vorschlaege.js";
+import{PIXEL,pixelbild}from"./assets/pixelbild.js";
 import{einsortieren,jahre,platzText}from"./assets/zeitleiste.js";
 import{meineStatistik}from"./assets/statistik.js";
 const supabase=createClient("https://deqgoakcxiijhcujzems.supabase.co","sb_publishable_wCAMvhqeluaumYlZ1XK1Dw_VKgo1WGT",{global:{fetch:fetchMitFrist}});
@@ -83,10 +89,17 @@ $("countdown").textContent=sec;
 if(timeRound!==round?.id){timeRound=round?.id;timeMax=0}
 timeMax=Math.max(timeMax,sec,1);
 $("timebar").style.setProperty("--p",Math.max(0,Math.min(1,sec/timeMax)));
+if(round&&!round.revealed_at)bild?.pixel?.schaerfer(1-sec/zeitlimit);
 $("countdown").parentElement.classList.toggle("urgent",sec<=10);$("timebar").classList.toggle("urgent",sec<=10);
 }
-function show(id,on=true){$(id).classList.toggle("hidden",!on);if(on&&["question","waiting","result"].includes(id))$("pauseButton").classList.remove("hidden")}
-function hideAll(){["loading","question","waiting","result","finished","pauseButton"].forEach(i=>show(i,false))}
+function show(id,on=true){
+$(id).classList.toggle("hidden",!on);
+if(!on||!["question","waiting","result"].includes(id))return;
+$("pauseButton").classList.remove("hidden");
+// das Bild wandert mit: über die Frage, beim Warten und in der Auflösung über die Karte
+if(id==="question")$("zitatFrage").before($("bild"));else $(id).prepend($("bild"));
+}
+function hideAll(){document.body.classList.remove("tippt");["loading","question","waiting","result","finished","pauseButton"].forEach(i=>show(i,false))}
 async function login(){const{data:{session}}=await supabase.auth.getSession();if(!session)await supabase.auth.signInAnonymously()}
 
 // Abfrage mit Fehler statt leerem Ergebnis, damit ein Funkloch nicht wie "nichts da" aussieht
@@ -105,6 +118,40 @@ async function getPlayer(){
 const{data:{session}}=await supabase.auth.getSession();
 return hol(supabase.from("players").select("id").eq("lobby_id",lobbyId).eq("user_id",session.user.id).maybeSingle());
 }
+
+// --- Alles zum Antworten steht auch auf dem Handy: Frage, Bild und was gerade zu tun ist ---
+let frage=null,bild=null,zeitlimit=40;
+async function holeFrage(id){
+if(frage?.id!==id)frage=await hol(supabase.from("questions").select("*").eq("id",id).single());
+return frage;
+}
+// Gleiches Bild wie am Fernseher, auch gleich scharf. Lädt es nicht, bleibt der Fernseher
+function zeigeBild(q,r){
+const url=q?.quiz_type==="image"?q.image_url||(q.media_type==="image"?q.media_url:null):null;
+if(bild?.runde!==r?.id||bild?.url!==url){
+bild=null;$("bild").replaceChildren();
+if(url){
+const b=bild={runde:r.id,url};
+if(url.endsWith(PIXEL)){
+b.pixel=pixelbild(url);$("bild").append(b.pixel.el);
+b.pixel.geladen.catch(()=>bildFehlt(b));
+if(r.paused_remaining_s!=null)b.pixel.schaerfer(1-r.paused_remaining_s/zeitlimit);
+}else{const i=new Image();i.alt="Bilderrätsel";i.onerror=()=>bildFehlt(b);i.src=url;$("bild").append(i)}
+}
+}
+if(r?.revealed_at)bild?.pixel?.aufdecken();
+show("bild",Boolean(bild)&&!bild.fehlt);$("question").classList.toggle("mit-bild",Boolean(bild));
+}
+function bildFehlt(b){b.fehlt=true;if(bild===b){show("bild",false);$("ansage").textContent="Das Bild siehst du am Fernseher. Tippe die richtige Antwort an."}}
+function ansage(q,r,karten){
+if(q.quiz_type==="quote")return r.step>1?"Tippe den richtigen Namen an.":"Zwei Buchstaben reichen, dann den Namen antippen.";
+if(q.quiz_type==="music_steps")return"Der Ausschnitt läuft am Fernseher. Tippe den Anfang vom Titel und wähle den Song aus.";
+if(q.answer_mode==="text")return(q.quiz_type==="music"?"Der Song läuft am Fernseher. ":"")+"Tippe deine Antwort. Kleine Tippfehler sind egal.";
+if(karten)return"Tippe auf die Stelle, an die der Song gehört.";
+return{image:"Das Bild wird langsam schärfer. Tippe an, was du erkennst.",music:"Der Song läuft am Fernseher. Tippe die richtige Antwort an."}[q.quiz_type]??"Tippe die richtige Antwort an.";
+}
+// Beim Warten und in der Auflösung steht die Frage klein darüber
+function merkeFrage(q){document.querySelectorAll(".nochmal-lesen").forEach(e=>{e.textContent=!q?"":q.quiz_type==="quote"?`„${q.display_text}“`:q.display_text})}
 
 // Realtime kann load() mehrfach kurz hintereinander auslösen: nur der jüngste Aufruf darf rendern,
 // und eine Frage wird pro Runde nur einmal aufgebaut (sonst verschwindet z. B. "Antwort gespeichert").
@@ -132,25 +179,45 @@ $("waitingText").textContent=geloest?"Gleich kommt die Auflösung.":letzteStufe?
 hideAll();show("waiting");
 }
 // Die richtige Antwort löst sofort auf: ein schon gezeigtes Ergebnis nicht wieder verdecken
-function antwortDrin(){answered=true;if(!round?.revealed_at){hideAll();show("waiting")}}
+function antwortDrin(tipp){answered=true;$("waitingText").textContent=`${tipp?`Dein Tipp: ${tipp}. `:""}Warte auf die Auflösung …`;if(!round?.revealed_at){hideAll();show("waiting")}}
 function leereVorschlaege(){clearTimeout(suchTimer);suchNr++;$("vorschlaege").replaceChildren();show("vorschlaege",false)}
-function suchen(){
-leereVorschlaege();
-const begriff=$("textAnswer").value.trim();if(begriff.length<2)return;
-const my=suchNr;
+// Vorschläge kommen sofort aus der mitgelieferten Liste. Findet sie beim Songraten zu wenig, sucht das Handy im
+// Netz weiter und hängt die Treffer unten an, damit unter dem Finger nichts verrutscht.
+async function suchen(rapper){
+clearTimeout(suchTimer);const my=++suchNr;
+const begriff=$("textAnswer").value.trim();
+if(begriff.length<2)return leereVorschlaege();
+const treffer=await(rapper?sucheRapper:sucheSongliste)(begriff).catch(()=>[]);
+if(my!==suchNr)return;
+zeigeVorschlaege(treffer);
+if(rapper||treffer.length>=3)return;
 suchTimer=setTimeout(async()=>{
-const treffer=await sucheSongs(begriff);
-if(my!==suchNr||!treffer?.length)return;
-$("vorschlaege").replaceChildren(...treffer.map(t=>{
-const b=document.createElement("button");b.type="button";
-const titel=document.createElement("b");titel.textContent=t.title;
-const wer=document.createElement("span");wer.textContent=t.artist;
-b.append(titel,wer);
-b.onclick=()=>{gewaehlt=t;$("textAnswer").value=`${t.title} – ${t.artist}`;leereVorschlaege();$("textAnswer").blur()};
-return b}));
-show("vorschlaege");
+const netz=await sucheSongs(begriff);
+if(my!==suchNr||!netz?.length)return;
+const da=new Set(treffer.map(t=>(t.title+"|"+t.artist).toLowerCase()));
+zeigeVorschlaege([...treffer,...netz.filter(t=>!da.has((t.title+"|"+t.artist).toLowerCase()))].slice(0,MAX));
 },300);
 }
+function zeigeVorschlaege(treffer){
+$("vorschlaege").replaceChildren(...treffer.map(t=>{
+const b=document.createElement("button");b.type="button";
+const titel=document.createElement("b");titel.textContent=t.title;b.append(titel);
+if(t.artist){const wer=document.createElement("span");wer.textContent=t.artist;b.append(wer)}
+// Antippen schickt sofort ab
+b.onclick=()=>{if($("textAnswer").disabled)return;gewaehlt=t;$("textAnswer").value=t.artist?`${t.title} – ${t.artist}`:t.title;$("textForm").requestSubmit()};
+return b}));
+show("vorschlaege",treffer.length>0);platzMachen();
+}
+// Die Tastatur verdeckt sonst die Vorschläge: so weit hochschieben, wie das Eingabefeld sichtbar bleibt
+function platzMachen(){
+const v=window.visualViewport;if(!v||document.activeElement!==$("textAnswer"))return;
+const unten=$("vorschlaege").getBoundingClientRect().bottom-(v.offsetTop+v.height)+8,oben=$("textAnswer").getBoundingClientRect().top-v.offsetTop-8;
+const weg=Math.min(unten,oben);if(weg>0)scrollBy(0,weg);
+}
+$("textAnswer").addEventListener("focus",()=>document.body.classList.add("tippt"));
+// Das Feld behält beim Antippen den Fokus, sonst verrutscht der Vorschlag unter dem Finger
+$("vorschlaege").addEventListener("mousedown",e=>e.preventDefault());
+window.visualViewport?.addEventListener("resize",platzMachen);
 // --- Schlechte Frage melden: ein Tipp, nochmal tippen nimmt es zurück ---
 let meldeRunde=null;
 function zeigeMeldung(an){$("melden").setAttribute("aria-pressed",an);$("melden").textContent=an?"👎 Gemeldet, danke":"👎 Schlechte Frage"}
@@ -170,7 +237,7 @@ if(error&&meldeRunde===id){zeigeMeldung(!an);$("melden").textContent="Hat nicht 
 // --- Modus Zeitleiste: Song in die eigenen Karten einsortieren ---
 // ziel = Karten zum Gewinnen, null = normales Quiz; steht fest, sobald das Spiel läuft
 let ziel;
-async function ladeZiel(){if(ziel===undefined)ziel=(await hol(supabase.from("lobbies").select("*").eq("id",lobbyId).single())).timeline_target??null}
+async function ladeZiel(){if(ziel!==undefined)return;const l=await hol(supabase.from("lobbies").select("*").eq("id",lobbyId).single());zeitlimit=l.time_limit_s||40;ziel=l.timeline_target??null}
 async function ladeLeiste(){
 const[p,z]=await Promise.all([getPlayer(),hol(supabase.rpc("timeline_state",{p_lobby_id:lobbyId}))]);
 return{...z,ich:z.players.find(x=>x.id===p?.id)};
@@ -180,7 +247,7 @@ const{ich,target}=await ladeLeiste();
 if(renderedKey!==key||answered||!ich)return;
 const karten=ich.cards,legen=$("legenButton");
 $("qPill").textContent=`${karten.length} von ${target} Karten`;
-$("questionText").textContent="Wann kam dieser Song raus?";$("questionText").classList.remove("zitat");show("zitatFrage",false);
+$("questionText").textContent="Wann kam dieser Song raus?";$("ansage").textContent="Hör auf den Fernseher und tippe auf den Platz, an den der Song gehört.";$("questionText").classList.remove("zitat");show("zitatFrage",false);
 show("textForm",false);show("options");show("stufenKnoepfe");show("nochmalButton");show("skipButton",false);show("legenButton");
 let platz=null;
 legen.disabled=true;legen.textContent="Tippe auf einen Platz";
@@ -197,7 +264,7 @@ if(!/vorbei|abgelaufen/.test(error.message))knoepfe.forEach(b=>{b.disabled=false
 };
 fertigKey=key;hideAll();show("question");scrollTo(0,0);
 }
-function zeigeKarteLiegt(){$("waitingTitle").textContent="Karte liegt";$("waitingText").textContent="Warte auf die Auflösung am TV …";hideAll();show("waiting");scrollTo(0,0)}
+function zeigeKarteLiegt(){$("waitingTitle").textContent="Karte liegt";$("waitingText").textContent="Warte auf die Auflösung …";hideAll();show("waiting");scrollTo(0,0)}
 async function zeigeKartenErgebnis(r){
 const{ich,song}=await ladeLeiste();
 if(round?.id!==r.id||!ich)return;
@@ -252,8 +319,9 @@ if(!answered)return zeigeEinsortieren(r,key);
 fertigKey=key;return zeigeKarteLiegt();
 }
 const steps=r.step_count>1;
-const q=await hol(supabase.from("questions").select("*").eq("id",r.question_id).single());
+const q=await holeFrage(r.question_id);
 if(renderedKey!==key)return;
+merkeFrage(q);zeigeBild(q,r);
 const zitat=q.quiz_type==="quote",tippen=q.answer_mode==="text"&&!(zitat&&r.step>1);
 if(steps){
 const tries=await hol(supabase.rpc("my_tries",{p_round_id:r.id}));
@@ -262,13 +330,13 @@ zeigeTipps(tries||[],zitat);
 if(tries?.some(t=>t.result==="correct"||t.step===r.step)){answered=true;fertigKey=key;return zeigeStufeWarten(tries,r.step>=r.step_count,zitat)}
 }else zeigeTipps([]);
 $("qPill").textContent=steps?`Stufe ${r.step}/${r.step_count} · ${zitat?ZITAT_STUFE[r.step-1]:sek(STEP_S[r.step-1])}`:"Deine Antwort";
-$("waitingTitle").textContent="Antwort ist drin";$("waitingText").textContent="Warte auf die Auflösung am TV …";
+$("waitingTitle").textContent="Antwort ist drin";$("waitingText").textContent="Warte auf die Auflösung …";
 if(answered){fertigKey=key;hideAll();show("waiting");return}
 const options=tippen?[]:await hol(zitat?supabase.rpc("quote_options",{p_round_id:r.id}):supabase.from("question_options").select("id,option_text,sort_order").eq("question_id",r.question_id).order("sort_order"));
 // Songwissen zum Einsortieren: zwischen den Knöpfen liegen die Songs der Zeitleiste
 const karten=q.quiz_type==="song_facts"?await hol(supabase.rpc("song_timeline",{p_round_id:r.id})):null;
 if(renderedKey!==key||answered)return;
-$("questionText").textContent=q.display_text;$("questionText").classList.toggle("zitat",zitat);show("zitatFrage",zitat);
+$("ansage").textContent=bild?.fehlt?$("ansage").textContent:ansage(q,r,karten);$("questionText").textContent=q.display_text;$("questionText").classList.toggle("zitat",zitat);show("zitatFrage",zitat);
 $("options").innerHTML="";$("options").classList.toggle("zeitleiste",Boolean(karten));
 show("options",!tippen);show("textForm",tippen);
 show("stufenKnoepfe",steps);show("nochmalButton",!zitat);show("skipButton");show("legenButton",false);
@@ -290,8 +358,11 @@ $("answerError").textContent=fehlertext(error);$("skipButton").disabled=/vorbei|
 };
 }
 gewaehlt=null;leereVorschlaege();
-$("textAnswer").oninput=steps&&!zitat?()=>{gewaehlt=null;suchen()}:null;
-$("textAnswer").placeholder=zitat?"Welcher Rapper?":steps?"Song suchen …":"Deine Antwort";
+if(steps&&tippen)ladeListe(zitat?"rapper":"songs");
+$("textAnswer").oninput=steps?()=>{gewaehlt=null;suchen(zitat)}:null;
+$("textAnswer").placeholder=zitat?"Rapper suchen …":steps?"Song suchen …":"Deine Antwort";
+// Mit Vorschlägen ist das Absenden von Hand nur der Notweg
+$("textSubmit").classList.toggle("ghost",steps);$("textSubmit").textContent=steps?"So abschicken":"Absenden";
 if(tippen){
 $("textAnswer").value="";$("textAnswer").disabled=false;$("textSubmit").disabled=false;
 $("textForm").onsubmit=async e=>{
@@ -302,7 +373,7 @@ leereVorschlaege();
 const{error}=steps&&!zitat?await supabase.rpc("submit_song_guess",{p_round_id:r.id,p_text:gewaehlt?.title??text,p_artist:gewaehlt?.artist??null}):await supabase.rpc("submit_text_answer",{p_round_id:r.id,p_text:text});
 if(steps&&(!error||/bereits/.test(error.message)))return stufeFertig();
 if(renderedKey!==key)return;
-if(!error||/bereits/.test(error.message)){$("textAnswer").blur();return antwortDrin()}
+if(!error||/bereits/.test(error.message)){$("textAnswer").blur();return antwortDrin(error?"":text)}
 $("answerError").textContent=fehlertext(error);
 if(!/vorbei|abgelaufen/.test(error.message)){$("textAnswer").disabled=false;$("textSubmit").disabled=false}
 };
@@ -313,7 +384,7 @@ b.onclick=async()=>{
 $("options").querySelectorAll("button").forEach(x=>{x.disabled=true;x.classList.toggle("chosen",x===b)});$("answerError").textContent="";
 const{error}=await supabase.rpc("submit_answer",{p_round_id:r.id,p_option_id:o.id});
 if(steps&&(!error||/bereits/.test(error.message)))return stufeFertig();
-if(!error||/bereits/.test(error.message))return antwortDrin();
+if(!error||/bereits/.test(error.message))return antwortDrin(error?"":o.option_text);
 $("answerError").textContent=fehlertext(error);
 if(!/vorbei|abgelaufen/.test(error.message))$("options").querySelectorAll("button").forEach(x=>x.disabled=false);
 };
@@ -350,8 +421,9 @@ function sperreWeiter(id){if(weiterRunde===id)return;weiterRunde=id;$("weiterBut
 async function showResult(r){
 sperreWeiter(r.id);$("weiterButton").textContent=ziel?"Nächster Song ⏭":"Nächste Frage ⏭";
 if(ziel)return zeigeKartenErgebnis(r);
-const[p,res]=await Promise.all([getPlayer(),hol(supabase.rpc("round_results",{p_round_id:r.id}))]);
+const[p,res,q]=await Promise.all([getPlayer(),hol(supabase.rpc("round_results",{p_round_id:r.id})),holeFrage(r.question_id)]);
 if(round?.id!==r.id)return;
+merkeFrage(q);zeigeBild(q,r);
 ergebnisRunde=r.id;
 const mine=(res.answers||[]).filter(a=>a.player_id===p?.id);
 const ok=mine.some(a=>a.is_correct);

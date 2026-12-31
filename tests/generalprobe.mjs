@@ -91,7 +91,7 @@ async function antworte(p, i, stufe) {
     if (art === 'music_steps' && i === 0) {
       await p.fill('#textAnswer', 'Sido Mein Block', T);
       const v = p.locator('#vorschlaege button').first();
-      if (ok(await v.waitFor({ timeout: 6000 }).then(() => true, () => false), 'Songsuche liefert Vorschläge')) await v.click(T);
+      if (ok(await v.waitFor({ timeout: 6000 }).then(() => true, () => false), 'Songsuche liefert Vorschläge')) { await v.click(T); return 'Vorschlag'; }
     } else await p.fill('#textAnswer', 'ganz falsch', T);
     await p.click('#textSubmit', T);
     return 'text';
