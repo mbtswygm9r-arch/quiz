@@ -197,6 +197,8 @@ const netz=await sucheSongs(begriff);
 if(my!==suchNr||!netz?.length)return;
 const da=new Set(treffer.map(t=>(t.title+"|"+t.artist).toLowerCase()));
 haengeAn(netz.filter(t=>!da.has((t.title+"|"+t.artist).toLowerCase())).slice(0,MAX-treffer.length));
+// Vorher war nichts da, also liegt auch kein Finger drauf
+if(!treffer.length)platzMachen();
 },300);
 }
 function haengeAn(treffer){
