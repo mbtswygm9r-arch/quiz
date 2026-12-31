@@ -17,7 +17,8 @@ export function leereVorschlaege() {
 const schluessel = (t) => `${t.title}|${t.artist}`.toLowerCase();
 
 // Vorschläge kommen sofort aus der mitgelieferten Liste. Findet sie beim Songraten zu wenig, sucht das Handy im
-// Netz weiter und hängt die Treffer unten an, damit unter dem Finger nichts verrutscht.
+// Netz weiter und hängt die Treffer unten an. Die Knöpfe davor bleiben stehen: Würden sie neu gebaut, ginge ein Tipp
+// verloren, der gerade in diesem Moment kommt.
 export async function suche(nachRapper) {
   clearTimeout(suchTimer);
   const my = ++suchNr;
@@ -26,18 +27,19 @@ export async function suche(nachRapper) {
   const sucheInListe = nachRapper ? sucheRapper : sucheSongliste;
   const treffer = await sucheInListe(begriff).catch(() => []);
   if (my !== suchNr) return;
-  zeigeVorschlaege(treffer);
+  $("vorschlaege").replaceChildren();
+  haengeAn(treffer);
   if (nachRapper || treffer.length >= 3) return;
   suchTimer = setTimeout(async () => {
     const netz = await sucheSongs(begriff);
     if (my !== suchNr || !netz?.length) return;
     const da = new Set(treffer.map(schluessel));
-    zeigeVorschlaege([...treffer, ...netz.filter((t) => !da.has(schluessel(t)))].slice(0, MAX));
+    haengeAn(netz.filter((t) => !da.has(schluessel(t))).slice(0, MAX - treffer.length));
   }, 300);
 }
 
-function zeigeVorschlaege(treffer) {
-  $("vorschlaege").replaceChildren(
+function haengeAn(treffer) {
+  $("vorschlaege").append(
     ...treffer.map((t) => {
       const b = el("button");
       b.type = "button";
@@ -53,7 +55,7 @@ function zeigeVorschlaege(treffer) {
       return b;
     }),
   );
-  zeige("vorschlaege", treffer.length > 0);
+  zeige("vorschlaege", $("vorschlaege").children.length > 0);
   machePlatz();
 }
 

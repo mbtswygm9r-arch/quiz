@@ -55,7 +55,7 @@ async function antworteMitVorschlag(gross, klein) {
   const eingabe =
     ART === "quote"
       ? { richtig: "ko", loesung: "Kool Savas", falsch: "si", daneben: "Sido" }
-      : { richtig: "mei", loesung: "Sido", falsch: "mein b", daneben: "Azad" };
+      : { richtig: "sido mein block", loesung: "Sido", falsch: "mein b", daneben: "Azad" };
   await gross.locator("#textAnswer").pressSequentially(eingabe.richtig);
   await vorschlag(gross, eingabe.loesung).waitFor();
   await pruefeBreite(gross, "suche");
@@ -71,7 +71,20 @@ async function antworteMitVorschlag(gross, klein) {
   await wartAufWarten(klein);
   pruefe(/falsch|künstler/i.test(await klein.innerText("#waitingTitle")), "Antippen schickt sofort ab");
   await klein.setViewportSize(KLEIN);
-  await vorschlag(gross, eingabe.loesung).click();
+  if (ART === "quote") return vorschlag(gross, eingabe.loesung).click();
+  await gross.fill("#textAnswer", "");
+  await gross.fill("#textAnswer", eingabe.richtig);
+  await vorschlag(gross, eingabe.loesung).waitFor();
+  await tippeWaehrendNachschub(gross, eingabe.loesung);
+}
+
+// Treffer aus dem Netz kommen genau dann an, wenn der Finger schon auf einem Vorschlag liegt
+async function tippeWaehrendNachschub(handy, text) {
+  const { x, y, width, height } = await vorschlag(handy, text).boundingBox();
+  await handy.mouse.move(x + width / 2, y + height / 2);
+  await handy.mouse.down();
+  await handy.waitForFunction(() => document.querySelectorAll("#vorschlaege button").length > 1);
+  await handy.mouse.up();
 }
 
 async function antworteMitKnopf(gross, klein) {
