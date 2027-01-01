@@ -14,7 +14,7 @@
 <div class="shell">
 <header class="topbar">
 <div class="brand"><img src="assets/bilder/logo.webp" alt="Deutschrap-Quiz" width="1100" height="697"></div>
-<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><button id="vollbild" type="button" class="hidden">⛶ Vollbild</button><span class="version">v42</span></div>
+<div style="display:flex;align-items:center;gap:1em"><p id="status" class="status"></p><button id="vollbild" type="button" class="hidden">⛶ Vollbild</button><span class="version">v43</span></div>
 </header>
 
 <main>
@@ -222,7 +222,9 @@ function youtubeId(url){
 try{const u=new URL(url);if(u.hostname.includes("youtu.be"))return u.pathname.slice(1);if(u.searchParams.get("v"))return u.searchParams.get("v");if(u.pathname.startsWith("/embed/"))return u.pathname.split("/")[2]}catch(e){}
 return "";
 }
-function stopMedia(){pixel=null;stoppeClip();ersatz.pause();clearTimeout(snippetTimer);$("media").replaceChildren();show("replayButton",false)}
+// Auch ein Song, der gerade noch lädt, fängt danach nicht mehr an
+function tonAus(){stoppeClip();clearTimeout(snippetTimer);ersatz.onloadedmetadata=null;ersatz.pause()}
+function stopMedia(){pixel=null;tonAus();$("media").replaceChildren();show("replayButton",false)}
 function renderImage(q){
 const url=q.image_url||(q.media_type==="image"?q.media_url:null);
 if(!url)return stopMedia();
@@ -247,6 +249,7 @@ pauseGame(true);
 }
 // Spielt den Song ab media_start_s; mit dur nur einen Ausschnitt von dur Sekunden
 function playSnippet(q,dur,hideControls){
+if(q!==currentQ||round?.revealed_at)return;
 const m=$("media");clearTimeout(snippetTimer);m.replaceChildren();
 const start=Number(q.media_start_s||0);
 if(q.media_type==="apple"&&q.media_url){
@@ -835,6 +838,8 @@ function zeigeAufgeloest(){if(round?.revealed_at)reveal()}
 async function reveal(){
 if(!round||revealing||gezeigt===round.id)return;
 revealing=true;clearInterval(questionTimer);$("revealButton").disabled=true;
+// Die Frage ist vorbei, also Musik sofort aus und nicht erst, wenn die Ergebnisse geladen sind
+tonAus();
 try{
 const{data,error}=await supabase.rpc("reveal_round",{p_round_id:round.id});
 if(error)throw error;
