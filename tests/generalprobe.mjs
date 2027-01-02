@@ -24,7 +24,11 @@ async function seite(label, width, height, [art, geraet] = [chromium, null]) {
   await c.addInitScript(() => {
     window.clips = 0;
     const s = AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start = function (...a) { window.clips++; return s.apply(this, a); };
+    AudioBufferSourceNode.prototype.start = function (...a) { window.clips++; if (!this.loop) { window.laeuft.add(this); this.addEventListener('ended', () => window.laeuft.delete(this)); } return s.apply(this, a); };
+    // Songs, die gerade zu hören sind (das Dauerrauschen läuft in Schleife und zählt nicht)
+    window.laeuft = new Set();
+    const e = AudioBufferSourceNode.prototype.stop;
+    AudioBufferSourceNode.prototype.stop = function (...a) { if (window.laeuft.delete(this)) window.ausUm = performance.now(); return e.apply(this, a); };
   });
   const p = await c.newPage();
   p.label = label; p.offline = false; p.setDefaultTimeout(20000);
@@ -116,6 +120,7 @@ async function quiz() {
       : await tv.locator('#media .pixelbild').count() ? 'image' : await tv.locator('#media .song, #media .ton-knopf, #media iframe').count() ? 'music'
       : await handys[0].locator('#options.zeitleiste').count() || await tv.locator('#media .zeitleiste').count() ? 'song_facts' : 'text/wissen';
     const nr = gesehen[art] = (gesehen[art] || 0) + 1;
+    if (art === 'music') ok(await tv.waitForFunction(() => window.laeuft.size, null, { timeout: 10000 }).then(() => true, () => false), 'Song läuft');
     if (da > 6000) ok(false, `Handys brauchen ${da} ms bis zur Frage`);
     await breite(tv); for (const p of handys) await breite(p);
     if (art === 'image') ok(await tv.waitForFunction(() => { const c = document.querySelector('.pixelbild'); return c && c.getBoundingClientRect().height > 100 && !document.querySelector('#status').classList.contains('error'); }, null, { timeout: 8000 }).then(() => true, () => false), 'Cover am TV geladen');
@@ -170,6 +175,12 @@ async function quiz() {
       await Promise.all(handys.map(p => p.waitForFunction(s => !document.querySelector('#waiting').classList.contains('hidden') && /Erraten/.test(document.querySelector('#waitingTitle').textContent) || document.querySelector('#qPill').textContent.includes(`Stufe ${s}/`) && !document.querySelector('#question').classList.contains('hidden'), stufe + 1).catch(() => ok(false, `${p.label} kommt nicht in Stufe ${stufe + 1}`))));
     }
     await tv.locator('#reveal').waitFor();
+    if (/^music/.test(art)) {
+      const [an, seit] = await tv.evaluate(() => [window.laeuft.size, Math.round(performance.now() - window.ausUm)]);
+      ok(!an, art === 'music' ? `Musik ist mit der Auflösung aus (gestoppt vor ${seit} ms)` : 'Musik ist mit der Auflösung aus');
+      await sleep(1500);
+      ok(!await tv.evaluate(() => window.laeuft.size) || !await sichtbar(tv, '#reveal'), 'Musik bleibt aus');
+    }
     await tv.waitForFunction(() => document.querySelectorAll('#answers .antwort').length === 4);
     await Promise.all(handys.map(p => p.locator('#result').waitFor().catch(() => ok(false, `${p.label} bekommt die Auflösung nicht`))));
     const zeilen = await tv.evaluate(() => [...document.querySelectorAll('#answers .antwort')].map(z => [z.querySelector('b').textContent, z.querySelector('.icon').textContent]));
